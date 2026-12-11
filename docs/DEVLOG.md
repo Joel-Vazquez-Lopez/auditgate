@@ -16,7 +16,18 @@
   /v1/relevance and /v1/verify endpoints; legacy endpoints kept.
 - Verifier training: the first attempt (batch 8, 320 tokens) ran out of MPS memory on the 16 GB M2. Retried
   with batch 4 × accumulation 2, 256 tokens. 3-class run: calib loss 1.883 → 0.515 after epoch 1 (checkpoint
-  saved); the log ends during epoch 2 with no error message. Cause not yet checked (suspect memory);
-  epochs 2–3 must be re-run or the epoch-1 checkpoint used and documented.
+  saved). Correction: the run had not stopped, it was still training. Both runs completed 3 epochs; the
+  checkpoint with the lowest calib loss was kept (epoch 1 in both, later epochs overfit):
+  3-class 1.883 → 0.515 / 0.531 / 0.608; 2-class 0.959 → 0.346 / 0.384 / 0.462.
 - Retrieval cache produced for SciFact calib/test and Climate-FEVER. eval_verification.py, eval_relevance.py,
   run_e2e.py written but NOT yet run: there are no held-out results yet.
+
+## Product brief (adopted 2026-12-11)
+
+Two modes: **Text** (full-text audit with sentence locations) and **Audio** (recorded audio → local Faster
+Whisper transcript → the same engine; claims keep segment timestamps; transcription confidence is a separate
+field that can only lead to REVIEW, never to BLOCK). Constraints: reports name the evidence source; claims
+outside the corpus are honest REVIEW ("not covered"); non-English claims are translated or marked "unsupported
+language", never verified badly; claim locations come from the source sentence or segment. Recordings are
+processed in a temp dir and deleted; nothing is retained without opt-in. Order: evaluated text engine and
+report first, then recorded audio; live streaming out of scope.
