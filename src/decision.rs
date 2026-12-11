@@ -1,4 +1,4 @@
-use crate::VerificationResult;
+use crate::legacy::VerificationResult;
 
 pub struct AuditDecision {
     pub decision: String,

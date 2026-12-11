@@ -463,6 +463,7 @@ Ok(classified_claims)
 mod tests {
     use super::*;
         #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
         fn distilbert_verifiability_classifier_classifies_factual_claim() {
         let claim = SemanticClaim {
             text: "The Moon is made primarily of cheese.".to_string(),
@@ -486,6 +487,7 @@ mod tests {
     }
 
 #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
 fn t5_extractor_falls_back_on_unsafe_conditional_decomposition() {
     let request = ExtractionRequest {
         sources: vec![SourceUnit {
@@ -522,6 +524,7 @@ fn t5_extractor_falls_back_on_unsafe_conditional_decomposition() {
 }
 
     #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
 fn nli_faithfulness_gate_accepts_faithful_candidate() {
     let source = SourceUnit {
             page: None,
@@ -549,6 +552,7 @@ fn nli_faithfulness_gate_accepts_faithful_candidate() {
     );
 }
 #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
 fn nli_faithfulness_gate_rejects_lost_conditional() {
     let source = SourceUnit {
             page: None,
@@ -743,6 +747,7 @@ fn faithfulness_rejects_source_mismatch() {
         }
     }
     #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
     fn t5_extractor_runs_end_to_end() {
         let extractor = T5ClaimExtractor;
 

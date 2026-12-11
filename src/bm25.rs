@@ -1,4 +1,4 @@
-use crate::{Document, Passage};
+use crate::corpus::{Document, Passage};
 use std::collections::{HashMap, HashSet};
 
 pub struct BM25 {
