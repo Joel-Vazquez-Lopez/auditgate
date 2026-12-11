@@ -4,6 +4,81 @@ mod overlap;
 mod tacer;
 mod extraction;
 mod document;
+mod bm25;
+
+// --------------------------------------------------
+// Local evidence corpus (V0.1 reproducible workflow)
+// --------------------------------------------------
+
+/// One line of a JSONL corpus: `{"document_id", "title", "passages": [{"text"}]}`.
+#[derive(Deserialize)]
+struct Document {
+    document_id: String,
+    title: String,
+    passages: Vec<Passage>,
+}
+
+#[derive(Deserialize)]
+struct Passage {
+    text: String,
+}
+
+fn load_corpus(path: &str) -> Result<Vec<Document>, String> {
+    let raw = std::fs::read_to_string(path).map_err(|e| format!("Could not read corpus {path}: {e}"))?;
+    raw.lines()
+        .enumerate()
+        .filter(|(_, line)| !line.trim().is_empty())
+        .map(|(i, line)| serde_json::from_str(line).map_err(|e| format!("{path}:{}: {e}", i + 1)))
+        .collect()
+}
+
+/// Minimum share of a claim's content words a passage must contain to count as evidence.
+const MIN_CLAIM_COVERAGE: f64 = 0.5;
+
+/// Audits one claim against a local corpus: BM25 document search, best passage
+/// per document, NLI verification of each passage, then the shared policy.
+fn audit_claim_local(index: &bm25::BM25, claim: &str) -> AuditResult {
+    let documents = index.search(claim, 5);
+    let mut candidates = index.search_passages(claim, &documents, 3);
+
+    // Relevance gate: BM25 also returns passages that share only common words, and
+    // NLI labels unrelated text as "contradicted" with high confidence. Only passages
+    // covering enough of the claim's content words are verified and can decide.
+    candidates.retain(|c| overlap::claim_coverage(claim, [c.passage.text.as_str()]) >= MIN_CLAIM_COVERAGE);
+
+    if candidates.is_empty() {
+        return AuditResult {
+            decision: decision::AuditDecision {
+                decision: "REVIEW".to_string(),
+                reason: format!(
+                    "No relevant evidence was found in the corpus (no passage covers at least {:.0}% of the claim's content words).",
+                    MIN_CLAIM_COVERAGE * 100.0
+                ),
+            },
+            evidence: Vec::new(),
+            tacer_trace: Vec::new(),
+        };
+    }
+
+    let texts: Vec<&str> = candidates.iter().map(|c| c.passage.text.as_str()).collect();
+    let verification = verify(claim, texts);
+    let decision = decision::decide(&verification.results);
+
+    let evidence = candidates
+        .iter()
+        .zip(verification.results.iter())
+        .map(|(candidate, result)| AuditEvidence {
+            source_url: candidate.document.document_id.clone(),
+            source_title: candidate.document.title.clone(),
+            text: candidate.passage.text.clone(),
+            relevance_score: candidate.passage_score,
+            verification_label: result.label.clone(),
+            verification_confidence: result.confidence,
+        })
+        .collect();
+
+    AuditResult { decision, evidence, tacer_trace: Vec::new() }
+}
 
 use acquisition::{
     SearchProvider, SearchRequest, SourceFetcher, TavilySearchProvider, extract_passages,
@@ -131,6 +206,11 @@ fn log_acquisition_failure(url: &str, title: &str, error: &str, iteration: usize
 struct Args {
     /// Claim to audit
     claim: String,
+
+    /// Audit the input text against a local JSONL corpus with BM25 retrieval
+    /// (reproducible, offline) instead of web search.
+    #[arg(long)]
+    corpus: Option<String>,
 }
 
 #[derive(Serialize, Debug, Clone)]
@@ -282,46 +362,7 @@ async fn audit_text_handler(
         )
     })?;
 
-    let claims = text_audit
-    .claims
-    .into_iter()
-    .map(|audited_claim| {
-    let claim = audited_claim.claim;
-
-    match audited_claim.audit {
-        Some(audit) => AuditedClaimResponse {
-            claim: claim.text,
-            source_id: claim.source_id,
-            source_text: claim.source_text,
-            page: claim.page,
-            paragraph: claim.paragraph,
-            section: claim.section,
-            decision: audit.decision.decision,
-            reason: audit.decision.reason,
-            evidence: audit.evidence,
-            tacer_trace: audit.tacer_trace,
-        },
-        None => AuditedClaimResponse {
-            claim: claim.text,
-            source_id: claim.source_id,
-            source_text: claim.source_text,
-            page: claim.page,
-            paragraph: claim.paragraph,
-            section: claim.section,
-            decision: "NO_CHECK_NEEDED".to_string(),
-            reason: "Claim was classified as non-verifiable.".to_string(),
-            evidence: Vec::new(),
-            tacer_trace: Vec::new(),
-        },
-    }
-})
-    .collect();
-
-    Ok(Json(TextAuditResponse {
-    decision: text_audit.decision,
-    reason: text_audit.reason,
-    claims,
-}))
+    Ok(Json(text_audit_response(text_audit)))
 }
 
 async fn audit_document_handler(
@@ -440,7 +481,7 @@ async fn audit_document_handler(
 
     let audit_result = tokio::task::spawn_blocking(move || {
         let claims = extract_claims_from_sources(document.sources)?;
-        audit_extracted_claims(claims)
+        audit_extracted_claims(claims, &audit_claim)
     })
     .await
     .map_err(|error| (
@@ -612,6 +653,21 @@ if args.claim.starts_with("document:") {
     return;
 }
 
+    if let Some(corpus) = args.corpus.as_deref() {
+        let result = load_corpus(corpus).and_then(|documents| {
+            let index = bm25::BM25::new(documents);
+            audit_extracted_claims(extract_claims(&args.claim)?, &|claim| Ok(audit_claim_local(&index, &claim)))
+        });
+        match result {
+            Ok(audit) => println!("{}", serde_json::to_string_pretty(&text_audit_response(audit)).unwrap()),
+            Err(error) => {
+                eprintln!("Audit failed: {error}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+
     if args.claim == "serve" {
         let runtime = tokio::runtime::Runtime::new().expect("Could not create Tokio runtime");
 
@@ -691,18 +747,62 @@ fn extract_claims_from_sources(
     Ok(claims)
 }
 
+fn text_audit_response(text_audit: TextAuditResult) -> TextAuditResponse {
+    let claims = text_audit
+    .claims
+    .into_iter()
+    .map(|audited_claim| {
+    let claim = audited_claim.claim;
+
+    match audited_claim.audit {
+        Some(audit) => AuditedClaimResponse {
+            claim: claim.text,
+            source_id: claim.source_id,
+            source_text: claim.source_text,
+            page: claim.page,
+            paragraph: claim.paragraph,
+            section: claim.section,
+            decision: audit.decision.decision,
+            reason: audit.decision.reason,
+            evidence: audit.evidence,
+            tacer_trace: audit.tacer_trace,
+        },
+        None => AuditedClaimResponse {
+            claim: claim.text,
+            source_id: claim.source_id,
+            source_text: claim.source_text,
+            page: claim.page,
+            paragraph: claim.paragraph,
+            section: claim.section,
+            decision: "NO_CHECK_NEEDED".to_string(),
+            reason: "Claim was classified as non-verifiable.".to_string(),
+            evidence: Vec::new(),
+            tacer_trace: Vec::new(),
+        },
+    }
+})
+    .collect();
+
+    TextAuditResponse {
+    decision: text_audit.decision,
+    reason: text_audit.reason,
+    claims,
+}
+}
+
 fn audit_text(text: &str) -> Result<TextAuditResult, String> {
-    audit_extracted_claims(extract_claims(text)?)
+    audit_extracted_claims(extract_claims(text)?, &audit_claim)
 }
 
 fn audit_extracted_claims(
     extracted_claims: Vec<ExtractedClaim>,
+    auditor: &dyn Fn(String) -> Result<AuditResult, String>,
 ) -> Result<TextAuditResult, String> {
     let mut audited_claims = Vec::new();
 
     for claim in extracted_claims {
         let audit = match claim.kind {
-            ClaimKind::Verifiable => Some(audit_claim(claim.text.clone())?),
+            ClaimKind::Verifiable => Some(auditor(claim.text.clone())?),
             ClaimKind::NonVerifiable => None,
         };
 

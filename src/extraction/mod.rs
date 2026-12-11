@@ -489,6 +489,9 @@ mod tests {
 fn t5_extractor_falls_back_on_unsafe_conditional_decomposition() {
     let request = ExtractionRequest {
         sources: vec![SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 99,
             text: "If temperatures continue to rise, sea levels could increase substantially by 2100."
                 .to_string(),
@@ -521,6 +524,9 @@ fn t5_extractor_falls_back_on_unsafe_conditional_decomposition() {
     #[test]
 fn nli_faithfulness_gate_accepts_faithful_candidate() {
     let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
         id: 42,
         text: "The Eiffel Tower is in Paris and was completed in 1889.".to_string(),
     };
@@ -545,6 +551,9 @@ fn nli_faithfulness_gate_accepts_faithful_candidate() {
 #[test]
 fn nli_faithfulness_gate_rejects_lost_conditional() {
     let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
         id: 43,
         text: "If temperatures continue to rise, sea levels could increase substantially by 2100."
             .to_string(),
@@ -570,6 +579,9 @@ fn nli_faithfulness_gate_rejects_lost_conditional() {
         #[test]
     fn faithful_candidate_is_accepted() {
         let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 7,
             text: "The Eiffel Tower is in Paris and was completed in 1889.".to_string(),
         };
@@ -605,6 +617,9 @@ fn nli_faithfulness_gate_rejects_lost_conditional() {
     #[test]
     fn unsafe_candidate_falls_back_to_exact_source() {
         let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 9,
             text: "Is the Eiffel Tower in Paris?".to_string(),
         };
@@ -637,6 +652,9 @@ fn nli_faithfulness_gate_rejects_lost_conditional() {
 #[test]
 fn faithfulness_rejects_source_mismatch() {
     let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
         id: 1,
         text: "The Eiffel Tower is in Paris.".to_string(),
     };
@@ -730,6 +748,9 @@ fn faithfulness_rejects_source_mismatch() {
 
         let request = ExtractionRequest {
             sources: vec![SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
                 id: 42,
                 text: "The Eiffel Tower is in Paris and was completed in 1889.".to_string(),
             }],
@@ -881,6 +902,7 @@ fn faithfulness_rejects_source_mismatch() {
         ]
     }
    #[test]
+   #[ignore = "needs the locally trained DistilBERT verifiability model (verifiability/models/distilbert/best); run with --ignored"]
 fn t5_extractor_regression_baseline() {
     let cases = regression_cases();
     let extractor = T5ClaimExtractor;
@@ -890,6 +912,9 @@ fn t5_extractor_regression_baseline() {
             .iter()
             .enumerate()
             .map(|(id, case)| SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
                 id,
                 text: case.input.to_string(),
             })
@@ -963,6 +988,9 @@ fn t5_extractor_regression_baseline() {
 fn rejects_unknown_source_id() {
     let request = ExtractionRequest {
         sources: vec![SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 0,
             text: "The Eiffel Tower is in Paris.".to_string(),
         }],
@@ -985,6 +1013,9 @@ fn rejects_unknown_source_id() {
 fn rejects_unknown_claim_kind() {
     let request = ExtractionRequest {
         sources: vec![SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 0,
             text: "The Eiffel Tower is in Paris.".to_string(),
         }],
@@ -1007,6 +1038,9 @@ fn rejects_unknown_claim_kind() {
 fn rejects_empty_claim() {
     let request = ExtractionRequest {
         sources: vec![SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 0,
             text: "The Eiffel Tower is in Paris.".to_string(),
         }],
@@ -1028,6 +1062,9 @@ fn rejects_empty_claim() {
 fn accepts_valid_semantic_claims() {
     let request = ExtractionRequest {
         sources: vec![SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 0,
             text: "The drug reduced blood pressure but increased heart rate.".to_string(),
         }],

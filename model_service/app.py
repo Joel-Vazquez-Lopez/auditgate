@@ -37,17 +37,21 @@ inference_lock = Lock()
 # Verifiability model
 # --------------------------------------------------
 
-verifiability_tokenizer = AutoTokenizer.from_pretrained(
-    VERIFIABILITY_MODEL_DIR
-)
-
-verifiability_model = (
-    AutoModelForSequenceClassification.from_pretrained(
+# The fine-tuned DistilBERT classifier is trained locally
+# (verifiability/train_distilbert.py) and is not distributed with the
+# repository. Without it, every extracted claim is treated as verifiable,
+# so nothing is skipped silently; responses say which mode was used.
+verifiability_model = None
+if VERIFIABILITY_MODEL_DIR.exists():
+    verifiability_tokenizer = AutoTokenizer.from_pretrained(
         VERIFIABILITY_MODEL_DIR
-    ).to(device)
-)
-
-verifiability_model.eval()
+    )
+    verifiability_model = (
+        AutoModelForSequenceClassification.from_pretrained(
+            VERIFIABILITY_MODEL_DIR
+        ).to(device)
+    )
+    verifiability_model.eval()
 
 
 # --------------------------------------------------
@@ -138,6 +142,9 @@ def health() -> dict[str, str]:
 def classify_verifiability(
     request: VerifiabilityRequest,
 ) -> dict[str, str | float]:
+    if verifiability_model is None:
+        return {"kind": "VERIFIABLE", "confidence": 0.0, "mode": "fallback-all-verifiable"}
+
     inputs = verifiability_tokenizer(
         request.text,
         return_tensors="pt",

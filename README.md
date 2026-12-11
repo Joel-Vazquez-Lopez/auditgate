@@ -16,6 +16,75 @@ The final output is one of three decisions:
 
 Every decision is designed to be **auditable**: the API returns evidence snippets, confidence values, model versions, policy metadata, decision reasons, latency information, and a persistent audit ID.
 
+> **Read this first.** Most of this README describes the *target* design. Section [V0.1: what actually runs](#v01-what-actually-runs) lists what is implemented and verified today; everything else (risk detectors, calibration, audit store, observability, Kubernetes, MLOps) is planned, not built.
+
+---
+
+## V0.1: what actually runs
+
+One reproducible, offline workflow:
+
+```text
+input text
+  → sentence split + T5 claim extraction (Babelscape/t5-base-summarization-claim-extractor), with an NLI faithfulness gate
+  → BM25 retrieval over a local JSONL corpus (best passage per document, top 3)
+  → relevance gate: a passage must contain ≥ 50% of the claim's content words
+  → NLI verification per passage (cross-encoder/nli-deberta-v3-base)
+  → policy: ALLOW if any passage supports with confidence ≥ 0.90 and none contradicts with ≥ 0.90;
+            BLOCK if one contradicts with ≥ 0.90 and none supports; otherwise REVIEW
+  → JSON: overall decision + per-claim decision, reason, source sentence (source_id, paragraph),
+          and evidence (document id, title, passage, BM25 score, NLI label and confidence)
+```
+
+### Implemented vs planned
+
+| Component | Status |
+|---|---|
+| Claim extraction (T5) + faithfulness gate + exact-source fallback | ✅ implemented (model service `/extract`, `/faithfulness`) |
+| Verifiability classifier (DistilBERT) | ⚠️ code implemented; the trained weights are **not in the repository**. Without `verifiability/models/distilbert/best`, every claim is treated as verifiable. |
+| BM25 retrieval over a local corpus (`--corpus`) | ✅ implemented, used by V0.1 |
+| Web retrieval (Tavily) + TACER adaptive acquisition | ✅ implemented, **not** part of V0.1 (needs an API key and live web; not reproducible) |
+| NLI verification + three-way policy | ✅ implemented |
+| HTTP API (`serve`), document upload, Streamlit frontend | implemented earlier; not re-verified for V0.1 |
+| Risk detectors (PII, prompt injection, toxicity), calibration, versioned policies, audit store, metrics, Docker/Kubernetes, CI | ❌ planned |
+
+### Run it
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt sentencepiece protobuf
+.venv/bin/uvicorn model_service.app:app --host 127.0.0.1 --port 8001   # first start downloads the models
+cargo build --release
+./target/release/auditgate --corpus examples/corpus.jsonl "Uppsala University is the oldest university in Sweden."
+.venv/bin/python scripts/check_v0_1.py    # the three reference cases below
+cargo test --release                      # 14 tests; 1 ignored (needs the trained verifiability model)
+```
+
+Corpus format, one JSON object per line: `{"document_id": "...", "title": "...", "passages": [{"text": "..."}]}`.
+
+### Measured results (V0.1 reference cases)
+
+Measured on 11 Dec 2026 on an Apple M2 (PyTorch 2.15 on MPS, Rust 1.98), with the 4-document fixture corpus `examples/corpus.jsonl`. Full outputs: `results/v0_1/cases.json`.
+
+| Case | Input | Expected | Got | Deciding evidence | Wall time |
+|---|---|---|---|---|---:|
+| Supported | Uppsala University is the oldest university in Sweden. | ALLOW | **ALLOW** | `uppsala-university`: supported, 0.995 | 3.8 s |
+| Contradicted | At sea level, pure water boils at 50 degrees Celsius. | BLOCK | **BLOCK** | `boiling-point-of-water`: contradicted, 1.000 | 2.4 s |
+| Insufficient evidence | The Great Wall of China is visible from the Moon with the naked eye. | REVIEW | **REVIEW** | no passage passed the relevance gate | 0.8 s |
+
+These are three smoke tests on a hand-written corpus, **not a benchmark**. Wall time includes process start-up and model-service calls, with models already loaded.
+
+Finding from this run: without the relevance gate, the first run gave 1/3. BM25 also returned passages that share only common words, and the NLI model labelled those unrelated passages "contradicted" with confidence ≥ 0.999. That turned the supported case into REVIEW (conflicting signals) and the no-evidence case into BLOCK. The gate fixed both.
+
+Earlier recorded verifier results (SciFact dev, gold evidence; see `results/verifier_results.md`): the generic NLI model used at runtime scored 0.415 accuracy, a SciFact fine-tuned verifier 0.872. The fine-tuned verifier is not wired into the runtime.
+
+### Known limitations and what remains
+
+- Verifiability: train and ship (or publish) the DistilBERT classifier; until then opinions and questions are checked like facts.
+- Relevance gate is lexical: paraphrased evidence with different words is dropped (it then goes to REVIEW, never ALLOW/BLOCK).
+- Verifier: the runtime NLI model is generic and weak on scientific claims (0.415 above); swapping in the fine-tuned SciFact verifier is the next accuracy step.
+- Thresholds (0.90 confidence, 0.50 coverage) are fixed, not calibrated.
+- Evaluation: run the workflow on a labelled set (e.g. SciFact with its corpus) and report false-allow / false-block / review rates.
+
 ---
 
 ## Why AuditGate?
@@ -480,9 +549,7 @@ AuditGate is designed around five principles:
 
 ## Status
 
-🚧 **Early development.**
-
-The current repository defines the architecture, evaluation strategy, and implementation plan. Experimental results and benchmark numbers will be added only after they have been reproduced from the implemented system.
+**V0.1 release candidate:** one offline, reproducible workflow (see [V0.1: what actually runs](#v01-what-actually-runs)). The sections above that describe detectors, calibration, storage, observability, MLOps and Kubernetes are the target design, not current functionality. Only results reproduced from the implemented system are reported.
 
 ---
 
