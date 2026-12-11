@@ -1,0 +1,81 @@
+# AuditGate evaluation protocol (v1)
+
+Written and committed **before** any held-out result was computed. Changes after that point are listed at
+the end with their reason.
+
+## Data and splits
+
+| Split | Source | Use |
+|---|---|---|
+| `fit` | SciFact train claims whose id is in `data/tacer/splits/train_claim_ids.json`, plus NEI train claims with `sha1(id) % 5 != 0` | training only |
+| `calib` | SciFact train claims in `data/tacer/splits/validation_claim_ids.json`, plus NEI train claims with `sha1(id) % 5 == 0` | temperature scaling, threshold selection, model selection |
+| `test-id` | SciFact **dev** (300 claims), BM25 over the full 5,183-abstract corpus | held-out, in-domain. Run once per frozen configuration. |
+| `test-ood` | Climate-FEVER (1,535 claims, Wikipedia evidence) | held-out, out-of-domain. Never used for training or tuning. |
+
+SciFact test has no public labels and is not used. The existing split ids are reused so that the earlier
+TACER experiments and these share a training/validation boundary. Caveat: earlier TACER work (results/tacer)
+reported and tuned on SciFact dev. Nothing from that work (thresholds, TACER models) is reused here, so
+SciFact dev is still held out for the components in this protocol.
+
+Dataset versions: SciFact `release/latest/data.tar.gz`, sha256 `11c62128…c196d76be`; Climate-FEVER
+`tdiggelm/climate_fever` on the Hugging Face Hub (revision recorded in each result manifest).
+
+## Labels
+
+Claim level: SciFact SUPPORT → `supported`, CONTRADICT → `contradicted`, no evidence → `insufficient_evidence`
+(claims whose evidence documents disagree → `conflicting`). Climate-FEVER SUPPORTS / REFUTES /
+NOT_ENOUGH_INFO / DISPUTED → `supported` / `contradicted` / `insufficient_evidence` / `conflicting`.
+
+Expected decision: `supported` → ALLOW, `contradicted` → BLOCK, everything else → REVIEW.
+
+Pair level (verifier): premise = gold rationale sentences of one evidence set, in document order, label = the
+claim's label for that document. NEI pairs: for each claim, up to two non-rationale sentences from cited
+documents (deterministic choice: lowest sentence indices not in any rationale). Climate-FEVER: each
+(claim, evidence sentence) pair with its evidence label.
+
+## Questions and metrics
+
+1. **Retrieval:** gold-document Recall@1/3/5/10 of BM25 (`test-id`).
+2. **Relevance:** can a gate keep paraphrased evidence and reject unrelated passages? Recall on gold rationale
+   sentences (SciFact) and on SUPPORTS/REFUTES evidence (Climate-FEVER, paraphrase-heavy); false-accept rate
+   on (a) sentences from other claims (unrelated) and (b) non-rationale sentences of BM25-retrieved
+   non-evidence documents (topical distractors). Gate thresholds are chosen on `calib` for gold-rationale
+   recall ≥ 0.90.
+3. **Verification:** accuracy and macro-F1 (3 classes; also 2-class SUPPORT/CONTRADICT for comparison with
+   the earlier 0.872), on gold evidence.
+4. **Calibration:** ECE (15 equal-width bins, top-label), multi-class Brier score and NLL, before and after
+   temperature scaling fitted on `calib`.
+5. **End to end:** false-allow rate (ALLOW when gold ≠ supported), false-block rate (BLOCK when gold ≠
+   contradicted), the share of `insufficient_evidence` claims that were blocked (must stay near 0),
+   review rate, decision accuracy, and risk–coverage curves (risk = wrong decisions among ALLOW/BLOCK,
+   coverage = share not sent to REVIEW).
+6. **Robustness:** verification on unrelated evidence (claim paired with another claim's evidence: correct
+   answer is NEI / no BLOCK), and the end-to-end decision when only distractors are retrieved.
+7. **Generalisation:** every frozen configuration is also run on `test-ood`.
+8. **Cost:** per-claim latency (p50/p95) and peak resident memory of the model service, on the reference
+   machine.
+
+## Decision rule selection
+
+Policy thresholds (`support`, `contradiction`, relevance) are chosen on `calib` only:
+the smallest thresholds whose false-allow and false-block rates are each ≤ 5% on `calib`. If no threshold
+meets the target, the most conservative one is used and this is reported. The selected policy file is
+versioned and frozen before it touches `test-id` or `test-ood`.
+
+## Baselines and ablations
+
+- Verifier: generic NLI (runtime), fact-oriented NLI (`MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli`), the
+  earlier 2-class SciFact recipe (reproduced), and a 3-class SciFact fine-tune that keeps the NLI head.
+- Relevance: none, lexical coverage (V0.1), MS-MARCO cross-encoder, NLI-based (1 − p(NEI)).
+- Calibration: none vs temperature scaling.
+- Policy: V0.1 rule vs calibrated, evidence-aware rule with a conflict state.
+
+## Rules
+
+- No threshold, model or prompt is chosen by looking at `test-id` or `test-ood`.
+- Every run writes a manifest (git commit, model ids and revisions, dataset hashes, configuration, machine).
+- Negative results and failed attempts are kept in `results/v1/` and `docs/DEVLOG.md`.
+
+## Changes after the protocol was fixed
+
+(none yet)
