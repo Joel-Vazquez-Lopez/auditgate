@@ -1,119 +1,173 @@
+"""AuditGate model service: the only component that runs neural models.
+
+    .venv/bin/uvicorn model_service.app:app --host 127.0.0.1 --port 8001
+
+Models are registered in config/models.v1.json (with pinned Hub revisions) and loaded lazily on first
+use, so the service starts quickly and only holds the models a deployment calls. Every response names
+the model and its revision so the Rust core can record them in audit records.
+
+v1 endpoints (used by the Rust core):
+    GET  /health          device, registry and loaded models
+    POST /v1/relevance    {claim, passages}         -> {scores, model}
+    POST /v1/verify       {model, claim, premises}  -> {logits [supported, contradicted, insufficient_evidence], model}
+Claim extraction (policy `extraction: model`): POST /extract, /faithfulness, /verifiability
+Legacy endpoints kept for the earlier pipeline: POST /verify, /rerank
+"""
+import hashlib
+import json
+import math
+import os
+from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 
 import torch
-from fastapi import FastAPI
-from pydantic import BaseModel
-from sentence_transformers import CrossEncoder
-from transformers import (
-    AutoModelForSeq2SeqLM,
-    AutoModelForSequenceClassification,
-    AutoTokenizer,
-)
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+ROOT = Path(__file__).resolve().parent.parent
+REGISTRY = json.loads((ROOT / "config/models.v1.json").read_text())
+CLASSES = ["supported", "contradicted", "insufficient_evidence"]
+ALIASES = {
+    "entailment": "supported", "supported": "supported", "contradiction": "contradicted",
+    "contradicted": "contradicted", "neutral": "insufficient_evidence", "insufficient_evidence": "insufficient_evidence",
+}
+DEVICE = torch.device(os.environ.get("AUDITGATE_DEVICE") or ("mps" if torch.backends.mps.is_available() else "cpu"))
+MAX_LENGTH = 256
+MAX_ITEMS = 256
+lock = Lock()
+app = FastAPI(title="AuditGate model service", version="1.0")
 
 
-VERIFIABILITY_MODEL_DIR = (
-    Path(__file__).parent.parent
-    / "verifiability"
-    / "models"
-    / "distilbert"
-    / "best"
-)
-
-NLI_MODEL_NAME = "cross-encoder/nli-deberta-v3-base"
-EXTRACTION_MODEL_NAME = (
-    "Babelscape/t5-base-summarization-claim-extractor"
-)
-RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
-
-device = torch.device(
-    "mps" if torch.backends.mps.is_available() else "cpu"
-)
-
-inference_lock = Lock()
+def resolve(name: str) -> dict:
+    if name not in REGISTRY["models"]:
+        raise HTTPException(404, f"unknown model '{name}'; registered: {sorted(REGISTRY['models'])}")
+    entry = dict(REGISTRY["models"][name])
+    source = entry["source"]
+    if source.startswith("./"):
+        local = ROOT / source[2:]
+        if not local.exists():
+            raise HTTPException(503, f"model '{name}' is not available locally ({local}); see docs/MODELS.md")
+        entry["path"], entry["local"] = str(local), True
+    else:
+        entry["path"], entry["local"] = source, False
+    return entry
 
 
-# --------------------------------------------------
-# Verifiability model
-# --------------------------------------------------
-
-# The fine-tuned DistilBERT classifier is trained locally
-# (verifiability/train_distilbert.py) and is not distributed with the
-# repository. Without it, every extracted claim is treated as verifiable,
-# so nothing is skipped silently; responses say which mode was used.
-verifiability_model = None
-if VERIFIABILITY_MODEL_DIR.exists():
-    verifiability_tokenizer = AutoTokenizer.from_pretrained(
-        VERIFIABILITY_MODEL_DIR
-    )
-    verifiability_model = (
-        AutoModelForSequenceClassification.from_pretrained(
-            VERIFIABILITY_MODEL_DIR
-        ).to(device)
-    )
-    verifiability_model.eval()
+def hub_kwargs(entry: dict) -> dict:
+    return {} if entry["local"] else {"revision": entry["revision"]}
 
 
-# --------------------------------------------------
-# Shared NLI model
-# --------------------------------------------------
-
-nli_tokenizer = AutoTokenizer.from_pretrained(
-    NLI_MODEL_NAME
-)
-
-nli_model = (
-    AutoModelForSequenceClassification.from_pretrained(
-        NLI_MODEL_NAME
-    ).to(device)
-)
-
-nli_model.eval()
-
-# --------------------------------------------------
-# Claim extraction model
-# --------------------------------------------------
-
-extraction_tokenizer = AutoTokenizer.from_pretrained(
-    EXTRACTION_MODEL_NAME,
-    use_fast=False,
-)
-
-extraction_model = AutoModelForSeq2SeqLM.from_pretrained(
-    EXTRACTION_MODEL_NAME
-).to(device)
-
-extraction_model.eval()
-
-# --------------------------------------------------
-# Reranker model
-# --------------------------------------------------
-
-reranker_model = CrossEncoder(
-    RERANKER_MODEL_NAME,
-    device=str(device),
-)
+@lru_cache(maxsize=None)
+def revision(name: str) -> str:
+    entry = resolve(name)
+    if entry["local"]:
+        h = hashlib.sha256()
+        for f in sorted(Path(entry["path"]).glob("*.safetensors")):
+            h.update(f.read_bytes())
+        return "local-sha256:" + h.hexdigest()[:16]
+    return entry["revision"]
 
 
-# --------------------------------------------------
-# API
-# --------------------------------------------------
+@lru_cache(maxsize=None)
+def classifier(name: str):
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    entry = resolve(name)
+    tok = AutoTokenizer.from_pretrained(entry["path"], **hub_kwargs(entry))
+    model = AutoModelForSequenceClassification.from_pretrained(entry["path"], **hub_kwargs(entry)).to(DEVICE).eval()
+    order = [ALIASES.get(model.config.id2label[i].lower(), model.config.id2label[i]) for i in range(model.config.num_labels)]
+    return tok, model, order
 
-app = FastAPI(title="AuditGate Model Service")
+
+@lru_cache(maxsize=None)
+def cross_encoder(name: str):
+    from sentence_transformers import CrossEncoder
+    entry = resolve(name)
+    return CrossEncoder(entry["path"], device=str(DEVICE), **hub_kwargs(entry))
 
 
-class VerifiabilityRequest(BaseModel):
-    text: str
+@lru_cache(maxsize=None)
+def seq2seq(name: str):
+    from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
+    entry = resolve(name)
+    tok = AutoTokenizer.from_pretrained(entry["path"], use_fast=False, **hub_kwargs(entry))
+    model = AutoModelForSeq2SeqLM.from_pretrained(entry["path"], **hub_kwargs(entry)).to(DEVICE).eval()
+    return tok, model
 
 
-class FaithfulnessRequest(BaseModel):
-    source: str
-    candidate: str
+def info(name: str) -> dict:
+    return {"name": name, "revision": revision(name)}
 
-class VerificationRequest(BaseModel):
-    claim: str
-    evidence: list[str]
 
+@torch.no_grad()
+def nli_logits(name: str, premises: list[str], hypotheses: list[str]) -> list[list[float | None]]:
+    """Logits in CLASSES order; None where the model has no such class (e.g. a 2-class verifier)."""
+    tok, model, order = classifier(name)
+    out = []
+    for i in range(0, len(premises), 16):
+        enc = tok(premises[i:i + 16], hypotheses[i:i + 16], truncation="only_first", max_length=MAX_LENGTH,
+                  padding=True, return_tensors="pt").to(DEVICE)
+        with lock:
+            logits = model(**enc).logits.float().cpu().tolist()
+        for row in logits:
+            mapped = [None, None, None]
+            for j, label in enumerate(order):
+                if label in CLASSES:
+                    mapped[CLASSES.index(label)] = row[j]
+            out.append(mapped)
+    return out
+
+
+def softmax3(row: list[float | None]) -> list[float]:
+    m = max(v for v in row if v is not None)
+    e = [math.exp(v - m) if v is not None else 0.0 for v in row]
+    return [x / sum(e) for x in e]
+
+
+class RelevanceRequest(BaseModel):
+    model: str = REGISTRY["defaults"]["relevance"]
+    claim: str = Field(min_length=1)
+    passages: list[str] = Field(max_length=MAX_ITEMS)
+
+
+class VerifyRequest(BaseModel):
+    model: str = REGISTRY["defaults"]["verifier"]
+    claim: str = Field(min_length=1)
+    premises: list[str] = Field(max_length=MAX_ITEMS)
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"status": "ok", "device": str(DEVICE), "registry": REGISTRY["version"], "defaults": REGISTRY["defaults"],
+            "loaded": {"classifiers": classifier.cache_info().currsize, "cross_encoders": cross_encoder.cache_info().currsize,
+                       "seq2seq": seq2seq.cache_info().currsize},
+            "models": {n: {"kind": m["kind"], "source": m["source"]} for n, m in REGISTRY["models"].items()}}
+
+
+@app.post("/v1/relevance")
+def relevance(request: RelevanceRequest) -> dict:
+    name = request.model
+    if not request.passages:
+        return {"scores": [], "model": info(name)}
+    if resolve(name)["kind"] == "nli":
+        # NLI-based relevance: 1 - p(insufficient evidence).
+        rows = nli_logits(name, request.passages, [request.claim] * len(request.passages))
+        scores = [1.0 - softmax3(row)[2] for row in rows]
+    else:
+        with lock:
+            scores = cross_encoder(name).predict([[request.claim, p] for p in request.passages]).tolist()
+    return {"scores": [float(s) for s in scores], "model": info(name)}
+
+
+@app.post("/v1/verify")
+def verify_v1(request: VerifyRequest) -> dict:
+    if not request.premises:
+        return {"logits": [], "model": info(request.model)}
+    return {"logits": nli_logits(request.model, request.premises, [request.claim] * len(request.premises)),
+            "model": info(request.model)}
+
+
+# ---------------------------------------------------------------- claim extraction
 
 class ExtractionSource(BaseModel):
     id: int
@@ -124,207 +178,83 @@ class ExtractionRequest(BaseModel):
     sources: list[ExtractionSource]
 
 
+class FaithfulnessRequest(BaseModel):
+    source: str
+    candidate: str
+
+
+class VerifiabilityRequest(BaseModel):
+    text: str
+
+
+@app.post("/extract")
+@torch.no_grad()
+def extract(request: ExtractionRequest) -> dict:
+    tok, model = seq2seq(REGISTRY["defaults"]["extractor"])
+    claims = []
+    for source in request.sources:
+        enc = tok(source.text, return_tensors="pt", truncation=True, max_length=512).to(DEVICE)
+        with lock:
+            generated = tok.decode(model.generate(**enc, max_new_tokens=128)[0], skip_special_tokens=True)
+        for claim in (c.strip() for c in generated.split(".")):
+            if claim:
+                claims.append({"text": claim + ".", "source_id": source.id, "kind": "verifiable"})
+    return {"claims": claims}
+
+
+@app.post("/faithfulness")
+def faithfulness(request: FaithfulnessRequest) -> dict:
+    # Unchanged rule: the candidate must be entailed by its source (p >= 0.90) and keep conditionals.
+    p = softmax3(nli_logits("nli-generic", [request.source], [request.candidate])[0])
+    scores = {"contradiction": p[1], "entailment": p[0], "neutral": p[2]}
+    lost_conditional = request.source.lower().startswith("if ") and not request.candidate.lower().startswith("if ")
+    return {"decision": "unsafe" if lost_conditional or scores["entailment"] < 0.90 else "faithful", "scores": scores}
+
+
+@app.post("/verifiability")
+@torch.no_grad()
+def verifiability(request: VerifiabilityRequest) -> dict:
+    name = REGISTRY["defaults"]["verifiability"]
+    try:
+        tok, model, _ = classifier(name)
+    except HTTPException:
+        # Trained weights are not distributed: treat every claim as verifiable and say so.
+        return {"kind": "VERIFIABLE", "confidence": 0.0, "mode": "fallback-all-verifiable"}
+    enc = tok(request.text, return_tensors="pt", truncation=True, max_length=MAX_LENGTH).to(DEVICE)
+    with lock:
+        probs = torch.softmax(model(**enc).logits, dim=-1)[0]
+    k = int(torch.argmax(probs))
+    return {"kind": model.config.id2label[k], "confidence": float(probs[k]), "mode": name}
+
+
+# ---------------------------------------------------------------- legacy endpoints
+
+class LegacyVerificationRequest(BaseModel):
+    claim: str
+    evidence: list[str]
+
+
 class RerankerRequest(BaseModel):
     claim: str
     passages: list[str]
 
 
-@app.get("/health")
-
-@app.get("/health")
-
-@app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
-
-
-@app.post("/verifiability")
-def classify_verifiability(
-    request: VerifiabilityRequest,
-) -> dict[str, str | float]:
-    if verifiability_model is None:
-        return {"kind": "VERIFIABLE", "confidence": 0.0, "mode": "fallback-all-verifiable"}
-
-    inputs = verifiability_tokenizer(
-        request.text,
-        return_tensors="pt",
-        truncation=True,
-        max_length=256,
-    ).to(device)
-
-    with inference_lock:
-        with torch.no_grad():
-            logits = verifiability_model(**inputs).logits
-
-    probabilities = torch.softmax(logits, dim=-1)[0]
-    predicted_id = int(torch.argmax(probabilities).item())
-
-    return {
-        "kind": verifiability_model.config.id2label[
-            predicted_id
-        ],
-        "confidence": float(
-            probabilities[predicted_id].item()
-        ),
-    }
-
-
-def loses_conditional_structure(
-    source: str,
-    candidate: str,
-) -> bool:
-    return (
-        source.lower().startswith("if ")
-        and not candidate.lower().startswith("if ")
-    )
-
-
-@app.post("/faithfulness")
-def evaluate_faithfulness(
-    request: FaithfulnessRequest,
-) -> dict:
-    inputs = nli_tokenizer(
-        request.source,
-        request.candidate,
-        return_tensors="pt",
-        truncation=True,
-    ).to(device)
-
-    with inference_lock:
-        with torch.no_grad():
-            logits = nli_model(**inputs).logits
-
-    probabilities = torch.softmax(logits, dim=1)[0]
-
-    scores = {
-        "contradiction": float(probabilities[0].item()),
-        "entailment": float(probabilities[1].item()),
-        "neutral": float(probabilities[2].item()),
-    }
-
-    decision = "faithful"
-
-    if (
-        loses_conditional_structure(
-            request.source,
-            request.candidate,
-        )
-        or scores["entailment"] < 0.90
-    ):
-        decision = "unsafe"
-
-    return {
-        "decision": decision,
-        "scores": scores,
-    }
-
 @app.post("/verify")
-def verify(
-    request: VerificationRequest,
-) -> dict:
-    if not request.evidence:
-        return {"results": []}
-
-    claims = [request.claim] * len(request.evidence)
-
-    inputs = nli_tokenizer(
-        request.evidence,
-        claims,
-        return_tensors="pt",
-        truncation=True,
-        padding=True,
-    ).to(device)
-
-    with inference_lock:
-        with torch.no_grad():
-            logits = nli_model(**inputs).logits
-
-    probabilities = torch.softmax(logits, dim=1)
-
+def verify_legacy(request: LegacyVerificationRequest) -> dict:
     results = []
-
-    for probs in probabilities:
-        scores = {
-            "contradicted": float(probs[0].item()),
-            "supported": float(probs[1].item()),
-            "insufficient_evidence": float(
-                probs[2].item()
-            ),
-        }
-
+    rows = nli_logits("nli-generic", request.evidence, [request.claim] * len(request.evidence)) if request.evidence else []
+    for row in rows:
+        p = softmax3(row)
+        scores = {"contradicted": p[1], "supported": p[0], "insufficient_evidence": p[2]}
         label = max(scores, key=scores.get)
-
-        results.append(
-            {
-                "label": label,
-                "confidence": scores[label],
-                "scores": scores,
-            }
-        )
-
+        results.append({"label": label, "confidence": scores[label], "scores": scores})
     return {"results": results}
 
-@app.post("/extract")
-def extract(
-    request: ExtractionRequest,
-) -> dict:
-    claims = []
-
-    for source in request.sources:
-        inputs = extraction_tokenizer(
-            source.text,
-            return_tensors="pt",
-            truncation=True,
-            max_length=512,
-        ).to(device)
-
-        with inference_lock:
-            with torch.no_grad():
-                outputs = extraction_model.generate(
-                    **inputs,
-                    max_new_tokens=128,
-                )
-
-        generated = extraction_tokenizer.decode(
-            outputs[0],
-            skip_special_tokens=True,
-        )
-
-        extracted_claims = [
-            claim.strip()
-            for claim in generated.split(".")
-            if claim.strip()
-        ]
-
-        for claim in extracted_claims:
-            claims.append(
-                {
-                    "text": claim + ".",
-                    "source_id": source.id,
-                    "kind": "verifiable",
-                }
-            )
-
-    return {"claims": claims}
 
 @app.post("/rerank")
-def rerank(
-    request: RerankerRequest,
-) -> dict:
+def rerank(request: RerankerRequest) -> dict:
     if not request.passages:
         return {"scores": []}
-
-    pairs = [
-        [request.claim, passage]
-        for passage in request.passages
-    ]
-
-    with inference_lock:
-        scores = reranker_model.predict(pairs)
-
-    return {
-        "scores": [
-            float(score)
-            for score in scores
-        ]
-    }
+    with lock:
+        scores = cross_encoder("msmarco-minilm").predict([[request.claim, p] for p in request.passages])
+    return {"scores": [float(s) for s in scores]}

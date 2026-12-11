@@ -44,10 +44,17 @@ pub enum RelevanceMethod {
 #[derive(Deserialize, Serialize, Debug, Clone)]
 pub struct RelevanceConfig {
     pub method: RelevanceMethod,
+    /// Model-service relevance model (for `method: model`).
+    #[serde(default = "default_relevance_model")]
+    pub model: String,
     /// A sentence counts as evidence when its relevance score is >= threshold.
     pub threshold: f64,
     /// At most this many sentences per document form the premise that is verified.
     pub max_sentences_per_document: usize,
+}
+
+fn default_relevance_model() -> String {
+    "msmarco-minilm".into()
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone)]

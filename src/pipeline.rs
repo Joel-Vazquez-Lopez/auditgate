@@ -169,7 +169,7 @@ impl Engine {
         let scores = match p.relevance.method {
             RelevanceMethod::Lexical => texts.iter().map(|s| crate::overlap::claim_coverage(&claim.text, [s.as_str()])).collect(),
             RelevanceMethod::Model => {
-                let (scores, info) = self.models.relevance(&claim.text, &texts)?;
+                let (scores, info) = self.models.relevance(&p.relevance.model, &claim.text, &texts)?;
                 note_model(models_used, info);
                 scores
             }

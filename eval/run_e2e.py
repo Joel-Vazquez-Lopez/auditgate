@@ -1,0 +1,168 @@
+"""Experiment E: the complete Rust pipeline, end to end.
+
+    .venv/bin/uvicorn model_service.app:app --port 8001 &   # model service
+    cargo build --release
+    .venv/bin/python eval/run_e2e.py --configs msmarco_scifact3 baseline_v01 --sets test_id test_ood
+
+For each configuration: run `auditgate audit-claims` on SciFact calib, choose decision thresholds there
+(smallest review rate with false-allow <= 5% and false-block <= 5%), freeze the policy file, then run it
+once on each held-out set. Metrics use the decisions made by Rust; a Python mirror of policy::decide is
+only used for risk-coverage curves and is checked against Rust on every claim.
+"""
+import argparse
+import json
+import subprocess
+import time
+from pathlib import Path
+
+import numpy as np
+
+from common import CACHE, RESULTS, manifest
+
+ROOT = Path(__file__).resolve().parent.parent
+BIN = ROOT / "target/release/auditgate"
+POLICIES = RESULTS / "policies"
+SETS = {"calib": ("data/eval/scifact_claims_calib.jsonl", "data/eval/scifact_corpus.jsonl"),
+        "test_id": ("data/eval/scifact_claims_test.jsonl", "data/eval/scifact_corpus.jsonl"),
+        "test_ood": ("data/eval/climatefever_claims.jsonl", "data/eval/climatefever_corpus.jsonl")}
+EXPECTED = {"supported": "ALLOW", "contradicted": "BLOCK", "insufficient_evidence": "REVIEW", "conflicting": "REVIEW"}
+
+rel = json.load(open(RESULTS / "relevance.json"))["gates"]
+ver = json.load(open(RESULTS / "verification.json"))["results"]
+
+
+def config(name):
+    """Configuration -> policy dict (decision thresholds filled in by selection unless fixed)."""
+    gate = {"lexical": ("lexical", "msmarco-minilm", rel["lexical"]["threshold"]),
+            "msmarco": ("model", "msmarco-minilm", rel["msmarco"]["threshold"]),
+            "nli": ("model", "scifact-3class", rel["nli:scifact-3class"]["threshold"])}
+    c = {
+        "baseline_v01": dict(gate=("lexical", "msmarco-minilm", 0.5), verifier="nli-generic", T=1.0, docs=3, sents=1, fixed=(0.9, 0.9)),
+        "lexical_scifact3": dict(gate=gate["lexical"], verifier="scifact-3class", T=ver["scifact-3class"]["temperature"]),
+        "msmarco_scifact3": dict(gate=gate["msmarco"], verifier="scifact-3class", T=ver["scifact-3class"]["temperature"]),
+        "nli_scifact3": dict(gate=gate["nli"], verifier="scifact-3class", T=ver["scifact-3class"]["temperature"]),
+        "msmarco_generic": dict(gate=gate["msmarco"], verifier="nli-generic", T=ver["nli-generic"]["temperature"]),
+        "msmarco_scifact2": dict(gate=gate["msmarco"], verifier="scifact-2class", T=ver["scifact-2class"]["temperature"]),
+    }[name]
+    method, model, threshold = c["gate"]
+    return {
+        "version": f"policy-v1.0+{name}",
+        "extraction": "sentences",
+        "retrieval": {"top_documents": c.get("docs", 5)},
+        "relevance": {"method": method, "model": model, "threshold": threshold, "max_sentences_per_document": c.get("sents", 3)},
+        "verification": {"model": c["verifier"], "temperature": c["T"]},
+        "decision": {"support_threshold": (c.get("fixed") or (0.9, 0.9))[0], "contradiction_threshold": (c.get("fixed") or (0.9, 0.9))[1]},
+        "notes": "",
+    }, bool(c.get("fixed"))
+
+
+def run(policy_path, split, out):
+    if out.exists():
+        return [json.loads(l) for l in open(out)]
+    claims, corpus = SETS[split]
+    start = time.time()
+    subprocess.run([str(BIN), "audit-claims", "--policy", str(policy_path), "--corpus", str(ROOT / corpus),
+                    "--input", str(ROOT / claims), "--output", str(out)], check=True, stderr=subprocess.DEVNULL)
+    print(f"  {split}: {time.time() - start:.0f}s", flush=True)
+    return [json.loads(l) for l in open(out)]
+
+
+def softmax(z, t):
+    z = np.array([x if x is not None else -np.inf for x in z], dtype=float) / t
+    z = z - np.max(z)
+    e = np.exp(z)
+    return e / e.sum()
+
+
+def mirror(row, policy, s=None, c=None):
+    """Python copy of policy::decide on the stored logits."""
+    s = policy["decision"]["support_threshold"] if s is None else s
+    c = policy["decision"]["contradiction_threshold"] if c is None else c
+    probs = [softmax(e["logits"], policy["verification"]["temperature"]) for e in row["audit"]["evidence"]]
+    if not probs:
+        return "REVIEW"
+    sup, con = max(p[0] for p in probs) >= s, max(p[1] for p in probs) >= c
+    return "REVIEW" if sup == con else ("ALLOW" if sup else "BLOCK")
+
+
+def score(decisions, gold):
+    d, g = np.array(decisions), np.array(gold)
+    n = len(d)
+    committed = d != "REVIEW"
+    correct = np.array([EXPECTED[x] == y for x, y in zip(g, d)])
+    out = {"n": n, "decision_accuracy": float(correct.mean()),
+           "false_allow_rate": float(np.mean((d == "ALLOW") & (g != "supported"))),
+           "false_block_rate": float(np.mean((d == "BLOCK") & (g != "contradicted"))),
+           "insufficient_blocked": float(np.mean(d[g == "insufficient_evidence"] == "BLOCK")) if (g == "insufficient_evidence").any() else None,
+           "review_rate": float(np.mean(~committed)), "coverage": float(np.mean(committed)),
+           "risk_on_committed": float(np.mean(~correct[committed])) if committed.any() else None,
+           "by_gold": {lab: {dec: int(np.sum((g == lab) & (d == dec))) for dec in ("ALLOW", "REVIEW", "BLOCK")} for lab in sorted(set(g))}}
+    return out
+
+
+def select(rows, policy):
+    gold = [r["gold"] for r in rows]
+    best = None
+    grid = np.round(np.arange(0.50, 0.995, 0.01), 2)
+    for s in grid:
+        for c in grid:
+            m = score([mirror(r, policy, s, c) for r in rows], gold)
+            if m["false_allow_rate"] <= 0.05 and m["false_block_rate"] <= 0.05:
+                key = (m["review_rate"], -s - c)
+                if best is None or key < best[0]:
+                    best = (key, float(s), float(c), m)
+    if best is None:
+        return 0.99, 0.99, False
+    return best[1], best[2], True
+
+
+def curve(rows, policy):
+    gold = [r["gold"] for r in rows]
+    pts = []
+    for t in np.round(np.arange(0.50, 1.0, 0.02), 2):
+        m = score([mirror(r, policy, t, t) for r in rows], gold)
+        pts.append({"threshold": float(t), "coverage": m["coverage"], "risk": m["risk_on_committed"],
+                    "false_allow": m["false_allow_rate"], "false_block": m["false_block_rate"]})
+    return pts
+
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--configs", nargs="+", required=True)
+ap.add_argument("--sets", nargs="+", default=["test_id"])
+args = ap.parse_args()
+POLICIES.mkdir(parents=True, exist_ok=True)
+summary_path = RESULTS / "e2e.json"
+summary = json.load(open(summary_path)) if summary_path.exists() else {"runs": {}}
+
+for name in args.configs:
+    print(name, flush=True)
+    policy, fixed = config(name)
+    draft = POLICIES / f"{name}.draft.json"
+    draft.write_text(json.dumps(policy, indent=2))
+    calib_rows = run(draft, "calib", CACHE / f"e2e_{name}_calib.jsonl")
+    if fixed:
+        met = True
+    else:
+        s, c, met = select(calib_rows, policy)
+        policy["decision"] = {"support_threshold": s, "contradiction_threshold": c}
+    policy["notes"] = ("Fixed V0.1 thresholds." if fixed else
+                       f"Thresholds selected on SciFact calib ({len(calib_rows)} claims): min review rate s.t. false-allow <= 5% and false-block <= 5%"
+                       + ("" if met else " (target not reachable: most conservative thresholds used)") + ".")
+    frozen = POLICIES / f"{name}.json"
+    frozen.write_text(json.dumps(policy, indent=2) + "\n")
+    entry = {"policy": policy, "target_met_on_calib": met,
+             "calib": score([mirror(r, policy) for r in calib_rows], [r["gold"] for r in calib_rows])}
+    for split in args.sets:
+        rows = run(frozen, split, CACHE / f"e2e_{name}_{split}.jsonl")
+        rust = [r["audit"]["decision"] for r in rows]
+        mismatches = sum(a != mirror(r, policy) for a, r in zip(rust, rows))
+        lat = np.array([r["timings"]["total_ms"] for r in rows])
+        entry[split] = {**score(rust, [r["gold"] for r in rows]), "python_mirror_mismatches": mismatches,
+                        "latency_ms": {"p50": float(np.percentile(lat, 50)), "p95": float(np.percentile(lat, 95)), "mean": float(lat.mean())},
+                        "curve": curve(rows, policy)}
+        e = entry[split]
+        print(f"  {split}: acc {e['decision_accuracy']:.3f} FA {e['false_allow_rate']:.3f} FB {e['false_block_rate']:.3f} "
+              f"review {e['review_rate']:.3f} NEI->BLOCK {e['insufficient_blocked']} mirror-mismatch {mismatches}", flush=True)
+    summary["runs"][name] = entry
+    summary["manifest"] = manifest()
+    json.dump(summary, open(summary_path, "w"), indent=2)

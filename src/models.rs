@@ -24,7 +24,7 @@ pub struct ModelInfo {
 
 pub trait Models: Send + Sync {
     /// Relevance score of each passage for the claim (higher is more relevant).
-    fn relevance(&self, claim: &str, passages: &[String]) -> Result<(Vec<f64>, ModelInfo), ModelError>;
+    fn relevance(&self, model: &str, claim: &str, passages: &[String]) -> Result<(Vec<f64>, ModelInfo), ModelError>;
     /// Verifier logits per premise in policy::CLASSES order.
     fn verify(&self, model: &str, claim: &str, premises: &[String]) -> Result<(Vec<[f64; 3]>, ModelInfo), ModelError>;
 }
@@ -81,11 +81,12 @@ impl HttpModels {
 }
 
 impl Models for HttpModels {
-    fn relevance(&self, claim: &str, passages: &[String]) -> Result<(Vec<f64>, ModelInfo), ModelError> {
+    fn relevance(&self, model: &str, claim: &str, passages: &[String]) -> Result<(Vec<f64>, ModelInfo), ModelError> {
         if passages.is_empty() {
             return Ok((Vec::new(), ModelInfo::default()));
         }
-        let r: RelevanceResponse = self.post("/v1/relevance", serde_json::json!({ "claim": claim, "passages": passages }))?;
+        let r: RelevanceResponse =
+            self.post("/v1/relevance", serde_json::json!({ "model": model, "claim": claim, "passages": passages }))?;
         Ok((r.scores, r.model))
     }
 
@@ -109,7 +110,7 @@ impl Models for HttpModels {
 pub struct StubModels;
 
 impl Models for StubModels {
-    fn relevance(&self, claim: &str, passages: &[String]) -> Result<(Vec<f64>, ModelInfo), ModelError> {
+    fn relevance(&self, _model: &str, claim: &str, passages: &[String]) -> Result<(Vec<f64>, ModelInfo), ModelError> {
         let scores = passages.iter().map(|p| crate::overlap::claim_coverage(claim, [p.as_str()])).collect();
         Ok((scores, ModelInfo { name: "stub-lexical".into(), revision: "test".into() }))
     }
