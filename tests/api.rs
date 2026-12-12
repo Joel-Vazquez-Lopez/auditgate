@@ -93,6 +93,14 @@ fn health_and_policy() {
         .json()
         .unwrap();
     assert!(p["decision"]["support_threshold"].is_number());
+    let c: serde_json::Value = reqwest::blocking::get(format!("{}/v1/corpus", s.base))
+        .unwrap()
+        .json()
+        .unwrap();
+    assert_eq!(
+        c,
+        serde_json::json!({"name": "corpus.jsonl", "documents": 4})
+    );
 }
 
 #[test]

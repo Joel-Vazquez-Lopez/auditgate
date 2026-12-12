@@ -17,6 +17,10 @@ pub struct EvidenceCandidate<'a> {
 }
 
 impl BM25 {
+    pub fn len(&self) -> usize {
+        self.documents.len()
+    }
+
     pub fn new(documents: Vec<Document>) -> Self {
         let words: Vec<Vec<String>> = documents
             .iter()

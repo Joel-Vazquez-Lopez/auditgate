@@ -19,6 +19,8 @@ pub struct AppState {
     pub engine: Engine,
     pub store: Option<AuditStore>,
     pub model_service: Option<HttpModels>,
+    /// File name of the evidence corpus, shown by the demo page.
+    pub corpus: String,
 }
 
 #[derive(Deserialize)]
@@ -42,6 +44,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         )
         .route("/health", get(health))
         .route("/v1/policy", get(policy))
+        .route("/v1/corpus", get(corpus))
         .route("/v1/audit", post(audit))
         .route("/v1/audits/{id}", get(get_audit))
         .with_state(state)
@@ -68,6 +71,11 @@ async fn health(State(state): State<Arc<AppState>>) -> Response {
 
 async fn policy(State(state): State<Arc<AppState>>) -> Response {
     Json(&state.engine.policy).into_response()
+}
+
+async fn corpus(State(state): State<Arc<AppState>>) -> Response {
+    Json(serde_json::json!({ "name": state.corpus, "documents": state.engine.index.len() }))
+        .into_response()
 }
 
 async fn audit(

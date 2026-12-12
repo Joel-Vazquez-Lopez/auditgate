@@ -158,6 +158,11 @@ fn run(cli: Cli) -> Result<(), String> {
             let state = Arc::new(server::AppState {
                 engine,
                 store,
+                corpus: std::path::Path::new(&common.corpus)
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned(),
                 model_service: (!common.stub_models)
                     .then(|| models::HttpModels::new(&common.model_service)),
             });

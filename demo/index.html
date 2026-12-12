@@ -1,1 +1,183 @@
-<!doctype html><title>AuditGate</title><p>Demo placeholder.</p>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AuditGate</title>
+<style>
+:root { --paper:#eef2f6; --sheet:#fff; --ink:#15243c; --soft:#50607a; --line:#c9d3df;
+  --allow:#08695a; --review:#4b45ae; --block:#ad1f47; color-scheme:light; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--ink);
+  font:17px/1.55 "Avenir Next",Seravek,"Segoe UI",Ubuntu,Calibri,sans-serif; }
+main { max-width:1240px; margin:0 auto; padding:40px 28px 72px; display:grid;
+  grid-template-columns:minmax(300px,5fr) 8fr; gap:56px; align-items:start; }
+h1 { font-size:21px; font-weight:700; margin:0 0 28px; }
+h2 { font-size:34px; line-height:1.18; font-weight:600; letter-spacing:-.015em; margin:0 0 14px; text-wrap:balance; }
+h3 { font-size:21px; line-height:1.35; font-weight:600; margin:0 0 6px; }
+p { margin:0 0 14px; }
+.soft { color:var(--soft); }
+.small { font-size:15px; }
+.ask { position:sticky; top:40px; }
+label { font-weight:600; display:block; margin:26px 0 8px; }
+textarea { width:100%; min-height:170px; resize:vertical; font:inherit; color:inherit; padding:14px 16px;
+  background:var(--sheet); border:1.5px solid var(--soft); border-radius:4px; }
+button { font:inherit; cursor:pointer; }
+.go { margin-top:12px; padding:11px 24px; font-weight:600; color:#fff; background:var(--ink); border:0; border-radius:4px; }
+.go:disabled { opacity:.55; cursor:progress; }
+.examples { list-style:none; padding:0; margin:26px 0 0; }
+.examples button { padding:5px 0; text-align:left; background:none; border:0; color:var(--ink);
+  text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:4px; }
+.examples button:hover { text-decoration-color:currentColor; }
+:focus-visible { outline:3px solid var(--review); outline-offset:3px; }
+.warning { grid-column:1/-1; margin:0; padding:12px 16px; background:#fff3c9; border-left:6px solid #a87900; }
+.claim { background:var(--sheet); padding:26px 28px 22px; margin-top:18px; border-top:5px solid var(--tone); }
+.ALLOW { --tone:var(--allow); } .REVIEW { --tone:var(--review); } .BLOCK { --tone:var(--block); }
+.NO_CHECK_NEEDED { --tone:var(--soft); }
+.verdict { color:var(--tone); font-weight:700; }
+.scale { margin:22px 0 20px; }
+.track { position:relative; height:26px; background:#e3e9f1; }
+.bar { position:absolute; top:0; bottom:0; }
+.bar.con { right:50%; background:var(--block); } .bar.sup { left:50%; background:var(--allow); }
+.bar.short { opacity:.4; }
+.gate { position:absolute; top:-6px; bottom:-6px; width:3px; background:var(--ink); transform:translateX(-50%); }
+.mid { position:absolute; top:0; bottom:0; left:50%; width:1px; background:var(--soft); }
+.ends { display:flex; justify-content:space-between; gap:12px; margin-top:9px; font-size:15px; color:var(--soft); }
+blockquote { margin:0; padding:0; }
+.doc { padding:14px 0; border-top:1px solid var(--line); }
+.doc p { margin:0 0 4px; }
+summary { cursor:pointer; color:var(--soft); font-size:15px; padding:6px 0; }
+.foot { margin-top:22px; overflow-wrap:anywhere; }
+@media (max-width:860px) { main { grid-template-columns:1fr; gap:36px; padding:26px 18px 56px; } .ask { position:static; } h2 { font-size:28px; } .claim { padding:20px 18px; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="warning" id="stub" hidden>The models are switched off, so a simple word-matching stand-in is running. These results are not real checks.</p>
+  <section class="ask">
+    <h1>AuditGate</h1>
+    <h2>Check a text against evidence you trust</h2>
+    <p class="soft">Each claim is compared with a fixed set of documents. When they don’t settle it, AuditGate says so and leaves the call to a person.</p>
+    <p class="soft small" id="corpus"></p>
+    <form id="form">
+      <label for="text">Text to check</label>
+      <textarea id="text" maxlength="4000" aria-describedby="note"></textarea>
+      <button class="go" id="go">Check text</button>
+      <p class="small" id="note" role="alert"></p>
+    </form>
+    <ul class="examples" id="examples"></ul>
+  </section>
+  <section id="results" aria-live="polite">
+    <h3>Nothing checked yet</h3>
+    <p class="soft">Paste a text or pick one of the examples. Each claim will appear here with its decision and the sentences behind it.</p>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+// Submitted text and evidence only ever enter the page as text nodes.
+function el(tag, cls, ...children) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  n.append(...children.filter(c => c !== null && c !== undefined));
+  return n;
+}
+const VERDICT = { ALLOW: "Allow", REVIEW: "Needs review", BLOCK: "Block", NO_CHECK_NEEDED: "Nothing to check" };
+const OVERALL = { ALLOW: "Every claim is supported", REVIEW: "A person should look at this", BLOCK: "The evidence contradicts this text", NO_CHECK_NEEDED: "No factual claims to check" };
+const STATUS = { supported: "supported by the evidence", contradicted: "contradicted by the evidence", conflicting: "the evidence disagrees",
+  insufficient_evidence: "the evidence doesn’t settle it", non_verifiable: "not a factual claim" };
+const LABEL = { supported: "Supports the claim", contradicted: "Contradicts the claim", insufficient_evidence: "Doesn’t settle the claim" };
+const pct = p => Math.floor(p * 100) + "%";
+const EXAMPLES = [
+  ["A claim the documents support", "Uppsala University is the oldest university in Sweden."],
+  ["A claim they contradict", "At sea level, pure water boils at 50 degrees Celsius."],
+  ["A claim they don’t cover", "The Great Wall of China is visible from the Moon with the naked eye."],
+  ["All three in one text", "Uppsala University is the oldest university in Sweden. At sea level, pure water boils at 50 degrees Celsius. The Great Wall of China is visible from the Moon with the naked eye."],
+];
+let policy = null;
+
+function scale(c) {
+  const d = policy.decision, track = el("div", "track");
+  track.setAttribute("role", "img");
+  track.setAttribute("aria-label", `Contradiction ${pct(c.max_contradiction)}, needs ${pct(d.contradiction_threshold)} to block. Support ${pct(c.max_support)}, needs ${pct(d.support_threshold)} to allow.`);
+  const bar = (kind, p, t) => { const b = el("div", `bar ${kind}${p < t ? " short" : ""}`); b.style.width = p * 50 + "%"; return b; };
+  const gate = x => { const g = el("div", "gate"); g.style.left = x + "%"; return g; };
+  track.append(bar("con", c.max_contradiction, d.contradiction_threshold), bar("sup", c.max_support, d.support_threshold), el("div", "mid"),
+    gate(50 - d.contradiction_threshold * 50), gate(50 + d.support_threshold * 50));
+  return el("div", "scale", track, el("div", "ends",
+    el("span", "", `Contradicts ${pct(c.max_contradiction)}, blocks at ${pct(d.contradiction_threshold)}`),
+    el("span", "", `Supports ${pct(c.max_support)}, allows at ${pct(d.support_threshold)}`)));
+}
+function evidence(e) {
+  const p = e.probabilities[e.label];
+  return el("div", "doc", el("blockquote", "", el("p", "", e.sentences.map(s => s.text).join(" "))),
+    el("p", "small soft", `${e.title}. ${LABEL[e.label]} (${pct(p)}).`));
+}
+function claim(c) {
+  const box = el("article", `claim ${c.decision}`, el("h3", "", c.claim),
+    el("p", "", el("span", "verdict", VERDICT[c.decision]), `: ${STATUS[c.status] || c.status}`));
+  if (!c.verifiable) return box;
+  if (c.evidence.length) {
+    box.append(scale(c));
+    const key = { supported: "supported", contradicted: "contradicted" }[c.status];
+    const strength = e => key ? e.probabilities[key] : Math.max(e.probabilities.supported, e.probabilities.contradicted);
+    const ranked = [...c.evidence].sort((a, b) => strength(b) - strength(a));
+    const lead = c.status === "conflicting" ? 2 : 1;
+    if (lead === 2) ranked.sort((a, b) => (b.label !== "insufficient_evidence") - (a.label !== "insufficient_evidence"));
+    box.append(...ranked.slice(0, lead).map(evidence));
+    if (ranked.length > lead) box.append(el("details", "", el("summary", "", `Show ${ranked.length - lead} more`), ...ranked.slice(lead).map(evidence)));
+  } else {
+    box.append(el("p", "soft", "No sentence in the documents is close enough to this claim to count as evidence."));
+    if (c.rejected.length) box.append(el("details", "", el("summary", "", "Show the closest sentences that were set aside"),
+      ...c.rejected.map(r => el("div", "doc", el("p", "", r.text), el("p", "small soft", r.document_id)))));
+  }
+  return box;
+}
+function tally(claims) {
+  return Object.entries({ ALLOW: "supported", BLOCK: "contradicted", REVIEW: "to review", NO_CHECK_NEEDED: "not checkable" })
+    .map(([d, word]) => [claims.filter(c => c.decision === d).length, word]).filter(([n]) => n).map(([n, word]) => `${n} ${word}`).join(", ");
+}
+function render(r) {
+  const n = r.claims.length;
+  $("results").replaceChildren(el("h2", "", OVERALL[r.decision]), el("p", "soft", tally(r.claims)), ...r.claims.map(claim),
+    el("p", "small soft foot", `${n} claim${n === 1 ? "" : "s"} checked in ${(r.timings.total_ms / 1000).toFixed(1)} s with ${r.policy_version}. ` +
+      `Percentages are model estimates, less reliable for topics unlike the model’s training data. Record ${r.id}${r.stored ? "" : " (not saved)"}.`));
+}
+async function call(path, options) {
+  let res;
+  try { res = await fetch(path, options); } catch { throw new Error("Can’t reach AuditGate. Check that the server is running, then try again."); }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error === "model_service_unavailable" ? "The models aren’t running, so nothing was checked. Start the model service, then try again." :
+    body.error === "extraction_failed" ? "The text couldn’t be split into claims, so nothing was checked. Make sure the model service is running, then try again." : body.message || `The check failed (error ${res.status}).`);
+  return body;
+}
+async function check() {
+  const text = $("text").value.trim();
+  $("note").textContent = "";
+  if (!text) { $("note").textContent = "Enter some text first."; $("text").focus(); return; }
+  $("go").disabled = true; $("go").textContent = "Checking…";
+  try {
+    policy ??= await call("/v1/policy");
+    render(await call("/v1/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }));
+  } catch (e) {
+    $("note").textContent = e.message;
+    $("results").replaceChildren(el("h3", "", "No result"), el("p", "soft", "The last check didn’t finish, so there is no decision to show."));
+  }
+  $("go").disabled = false; $("go").textContent = "Check text";
+}
+$("form").addEventListener("submit", e => { e.preventDefault(); check(); });
+$("examples").append(...EXAMPLES.map(([name, text]) => {
+  const b = el("button", "", name); b.type = "button";
+  b.addEventListener("click", () => { if (!$("go").disabled) { $("text").value = text; check(); } });
+  return el("li", "", b);
+}));
+call("/v1/policy").then(p => {
+  policy = p;
+  $("stub").hidden = !p.version.includes("+stub-models");
+}).catch(e => { $("note").textContent = e.message; });
+call("/v1/corpus").then(c => {
+  $("corpus").textContent = `Checking against ${c.documents.toLocaleString("en")} documents (${c.name}).`;
+}).catch(() => {});
+</script>
+</body>
+</html>

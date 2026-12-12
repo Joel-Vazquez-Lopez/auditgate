@@ -18,6 +18,7 @@ expose it beyond loopback only behind a proxy that adds it.
 | GET | `/` | Demo page (uses the same API) |
 | GET | `/health` | `200 {status, policy_version, model_service, audit_store}`; `503` if the model service is unreachable |
 | GET | `/v1/policy` | The active policy, exactly as loaded (thresholds, temperature, models) |
+| GET | `/v1/corpus` | The evidence in use: `{name, documents}` |
 | POST | `/v1/audit` | Audit a text: body `{"text": "..."}` (≤ 4000 characters) |
 | GET | `/v1/audits/{id}` | A stored audit record (`404` if absent or storage is off) |
 
@@ -35,7 +36,7 @@ expose it beyond loopback only behind a proxy that adds it.
   "claims": [{
     "claim": "…", "source_index": 0, "source_text": "…",  // where the claim came from
     "verifiable": true,
-    "status": "supported | contradicted | conflicting | insufficient_evidence | not_verifiable",
+    "status": "supported | contradicted | conflicting | insufficient_evidence | non_verifiable",
     "decision": "ALLOW | REVIEW | BLOCK | NO_CHECK_NEEDED",
     "reason": "…",              // why, including why the system abstained
     "confidence": 0.98, "max_support": 0.98, "max_contradiction": 0.01,   // calibrated probabilities
@@ -73,6 +74,7 @@ Every error is JSON `{"error": "<code>", "message": "…"}`.
 |---|---|---|
 | 400 | `invalid_request`, `empty_text` | malformed body, blank text |
 | 413 | `text_too_long` | more than 4000 characters |
+| 502 | `extraction_failed` | claims could not be extracted, including when the model service is down during extraction |
 | 502 | `model_service_error`, `model_service_bad_response` | the model service failed or answered unexpectedly |
 | 503 | `model_service_unavailable` | the model service is not reachable |
 | 404 | `not_found`, `audit_store_disabled` | unknown audit id; storage is off |

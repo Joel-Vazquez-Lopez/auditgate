@@ -1,6 +1,7 @@
 """Fine-tunes the SciFact verifier on the `fit` split only.
 
     .venv/bin/python eval/train_verifier.py --recipe 3class   # keeps the NLI head (supported/contradicted/NEI)
+    .venv/bin/python eval/train_verifier.py --recipe pipeline # same head; adds run-time-like premises (eval/premises.py)
     .venv/bin/python eval/train_verifier.py --recipe 2class   # reproduces the earlier recipe (new 2-class head)
 
 Both start from cross-encoder/nli-deberta-v3-base (the runtime verifier). Seeded; writes models/scifact-<recipe>/
@@ -18,7 +19,7 @@ from common import CLASSES, DEVICE, MODELS, RESULTS, load, manifest
 
 BASE = "cross-encoder/nli-deberta-v3-base"
 ap = argparse.ArgumentParser()
-ap.add_argument("--recipe", choices=["2class", "3class"], required=True)
+ap.add_argument("--recipe", choices=["2class", "3class", "pipeline"], required=True)
 ap.add_argument("--epochs", type=int, default=3)
 ap.add_argument("--lr", type=float, default=1e-5)
 ap.add_argument("--batch", type=int, default=4)
@@ -30,6 +31,9 @@ torch.manual_seed(args.seed)
 np.random.seed(args.seed)
 
 fit, calib = load("scifact_pairs_fit"), load("scifact_pairs_calib")
+if args.recipe == "pipeline":
+    # Clean rationales plus what the pipeline really verifies; early stopping on the latter only.
+    fit, calib = fit + load("scifact_pipeline_pairs_fit"), load("scifact_pipeline_pairs_calib")
 if args.recipe == "2class":
     # Earlier recipe: SUPPORT/CONTRADICT only, freshly initialised 2-class head.
     labels = ["supported", "contradicted"]
