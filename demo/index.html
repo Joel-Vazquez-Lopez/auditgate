@@ -20,6 +20,12 @@ p { margin:0 0 14px; }
 .small { font-size:15px; }
 .ask { position:sticky; top:40px; }
 label { font-weight:600; display:block; margin:26px 0 8px; }
+fieldset { border:0; padding:0; margin:26px 0 0; } legend { font-weight:600; padding:0; margin-bottom:6px; }
+.choice { display:grid; grid-template-columns:auto 1fr; gap:0 10px; margin:0 0 8px; font-weight:400; }
+.choice input { width:18px; height:18px; margin:4px 0 0; accent-color:var(--ink); } .choice span { grid-column:2; }
+.choice:has(:disabled) { color:var(--soft); }
+.file { margin:12px 0 0; font-weight:400; font-size:15px; } .file input { display:block; margin-top:4px; font:inherit; max-width:100%; }
+.doc a { color:inherit; text-underline-offset:3px; overflow-wrap:anywhere; }
 textarea { width:100%; min-height:170px; resize:vertical; font:inherit; color:inherit; padding:14px 16px;
   background:var(--sheet); border:1.5px solid var(--soft); border-radius:4px; }
 button { font:inherit; cursor:pointer; }
@@ -57,11 +63,19 @@ summary { cursor:pointer; color:var(--soft); font-size:15px; padding:6px 0; }
   <section class="ask">
     <h1>AuditGate</h1>
     <h2>Check a text against evidence you trust</h2>
-    <p class="soft">Each claim is compared with a fixed set of documents. When they don’t settle it, AuditGate says so and leaves the call to a person.</p>
-    <p class="soft small" id="corpus"></p>
+    <p class="soft">Each claim is compared with evidence. When the evidence doesn’t settle it, AuditGate says so and leaves the call to a person.</p>
     <form id="form">
       <label for="text">Text to check</label>
       <textarea id="text" maxlength="4000" aria-describedby="note"></textarea>
+      <label class="file">Or open a document (TXT, Markdown, PDF, Word)
+        <input type="file" id="file" accept=".txt,.md,.pdf,.docx"></label>
+      <fieldset>
+        <legend>Where to look for evidence</legend>
+        <label class="choice"><input type="radio" name="source" value="corpus" checked><b>Trusted documents</b>
+          <span class="soft small" id="corpus">A fixed collection.</span></label>
+        <label class="choice"><input type="radio" name="source" value="web" id="web" disabled><b>The web, experimental</b>
+          <span class="soft small" id="webnote">Not set up on this server.</span></label>
+      </fieldset>
       <button class="go" id="go">Check text</button>
       <p class="small" id="note" role="alert"></p>
     </form>
@@ -108,10 +122,16 @@ function scale(c) {
     el("span", "", `Contradicts ${pct(c.max_contradiction)}, blocks at ${pct(d.contradiction_threshold)}`),
     el("span", "", `Supports ${pct(c.max_support)}, allows at ${pct(d.support_threshold)}`)));
 }
+function source(e) {
+  if (!/^https?:\/\//.test(e.document_id)) return `${e.title.replace(/\.$/, "")}.`;
+  const a = el("a", "", `${e.title} (${new URL(e.document_id).hostname})`);
+  a.href = e.document_id; a.target = "_blank"; a.rel = "noopener noreferrer";
+  return a;
+}
 function evidence(e) {
   const p = e.probabilities[e.label];
   return el("div", "doc", el("blockquote", "", el("p", "", e.sentences.map(s => s.text).join(" "))),
-    el("p", "small soft", `${e.title}. ${LABEL[e.label]} (${pct(p)}).`));
+    el("p", "small soft", source(e), ` ${LABEL[e.label]} (${pct(p)}).`));
 }
 function claim(c) {
   const box = el("article", `claim ${c.decision}`, el("h3", "", c.claim),
@@ -127,7 +147,7 @@ function claim(c) {
     box.append(...ranked.slice(0, lead).map(evidence));
     if (ranked.length > lead) box.append(el("details", "", el("summary", "", `Show ${ranked.length - lead} more`), ...ranked.slice(lead).map(evidence)));
   } else {
-    box.append(el("p", "soft", "No sentence in the documents is close enough to this claim to count as evidence."));
+    box.append(el("p", "soft", "Nothing found is close enough to this claim to count as evidence."));
     if (c.rejected.length) box.append(el("details", "", el("summary", "", "Show the closest sentences that were set aside"),
       ...c.rejected.map(r => el("div", "doc", el("p", "", r.text), el("p", "small soft", r.document_id)))));
   }
@@ -139,9 +159,10 @@ function tally(claims) {
 }
 function render(r) {
   const n = r.claims.length;
-  $("results").replaceChildren(el("h2", "", OVERALL[r.decision]), el("p", "soft", tally(r.claims)), ...r.claims.map(claim),
+  $("results").replaceChildren(...[el("h2", "", OVERALL[r.decision]), el("p", "soft", tally(r.claims)), ...r.claims.map(claim),
+    r.source === "web" ? el("p", "small soft foot", "Web evidence is experimental: pages can be wrong or change, and this mode’s accuracy hasn’t been measured. Open the sources before you rely on a decision.") : null,
     el("p", "small soft foot", `${n} claim${n === 1 ? "" : "s"} checked in ${(r.timings.total_ms / 1000).toFixed(1)} s with ${r.policy_version}. ` +
-      `Percentages are model estimates, less reliable for topics unlike the model’s training data. Record ${r.id}${r.stored ? "" : " (not saved)"}.`));
+      `Percentages are model estimates, less reliable for topics unlike the model’s training data. Record ${r.id}${r.stored ? "" : " (not saved)"}.`)].filter(Boolean));
 }
 async function call(path, options) {
   let res;
@@ -158,7 +179,7 @@ async function check() {
   $("go").disabled = true; $("go").textContent = "Checking…";
   try {
     policy ??= await call("/v1/policy");
-    render(await call("/v1/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }));
+    render(await call("/v1/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, source: document.querySelector('[name=source]:checked').value }) }));
   } catch (e) {
     $("note").textContent = e.message;
     $("results").replaceChildren(el("h3", "", "No result"), el("p", "soft", "The last check didn’t finish, so there is no decision to show."));
@@ -166,9 +187,21 @@ async function check() {
   $("go").disabled = false; $("go").textContent = "Check text";
 }
 $("form").addEventListener("submit", e => { e.preventDefault(); check(); });
+$("file").addEventListener("change", async () => {
+  const file = $("file").files[0];
+  if (!file) return;
+  $("note").textContent = `Reading ${file.name}…`; $("go").disabled = true;
+  const form = new FormData(); form.append("file", file);
+  try {
+    const d = await call("/v1/document", { method: "POST", body: form });
+    $("text").value = d.text;
+    $("note").textContent = d.truncated ? `Only the first 4,000 of ${d.characters.toLocaleString("en")} characters fit. Edit the text to choose another part, then check it.` : "Look over the text, then check it.";
+  } catch (e) { $("note").textContent = e.message; }
+  $("go").disabled = false; $("file").value = "";
+});
 $("examples").append(...EXAMPLES.map(([name, text]) => {
   const b = el("button", "", name); b.type = "button";
-  b.addEventListener("click", () => { if (!$("go").disabled) { $("text").value = text; check(); } });
+  b.addEventListener("click", () => { if (!$("go").disabled) { $("text").value = text; document.querySelector("[name=source][value=corpus]").checked = true; check(); } });
   return el("li", "", b);
 }));
 call("/v1/policy").then(p => {
@@ -176,7 +209,9 @@ call("/v1/policy").then(p => {
   $("stub").hidden = !p.version.includes("+stub-models");
 }).catch(e => { $("note").textContent = e.message; });
 call("/v1/corpus").then(c => {
-  $("corpus").textContent = `Checking against ${c.documents.toLocaleString("en")} documents (${c.name}).`;
+  $("corpus").textContent = `${c.documents.toLocaleString("en")} documents (${c.name}).`;
+  $("web").disabled = !c.web_search;
+  if (c.web_search) $("webnote").textContent = "Any topic, up to 10 claims. Each claim is sent to Tavily, a search service, so leave out private information.";
 }).catch(() => {});
 </script>
 </body>

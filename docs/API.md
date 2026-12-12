@@ -18,8 +18,9 @@ expose it beyond loopback only behind a proxy that adds it.
 | GET | `/` | Demo page (uses the same API) |
 | GET | `/health` | `200 {status, policy_version, model_service, audit_store}`; `503` if the model service is unreachable |
 | GET | `/v1/policy` | The active policy, exactly as loaded (thresholds, temperature, models) |
-| GET | `/v1/corpus` | The evidence in use: `{name, documents}` |
-| POST | `/v1/audit` | Audit a text: body `{"text": "..."}` (≤ 4000 characters) |
+| GET | `/v1/corpus` | The evidence in use: `{name, documents, web_search}` (`web_search`: is web mode available?) |
+| POST | `/v1/audit` | Audit a text: body `{"text": "...", "source": "corpus"}` (≤ 4000 characters; `source` is `corpus`, the default, or `web`) |
+| POST | `/v1/document` | Text of an uploaded TXT, Markdown, PDF or Word file (multipart field `file`, ≤ 10 MB): `{text, characters, truncated}`. `text` holds the first 4000 characters. Nothing is audited or stored |
 | GET | `/v1/audits/{id}` | A stored audit record (`404` if absent or storage is off) |
 
 ## `POST /v1/audit` response
@@ -29,6 +30,7 @@ expose it beyond loopback only behind a proxy that adds it.
   "id": "ag_…",                 // audit record id
   "created_at": "2026-…Z",
   "stored": true,               // false with --no-audit-log
+  "source": "corpus | web",
   "decision": "ALLOW | REVIEW | BLOCK | NO_CHECK_NEEDED",   // most severe claim decision
   "reason": "…",                // one-sentence summary
   "policy_version": "policy-v1.0…",
@@ -66,6 +68,14 @@ Per claim, with calibrated probabilities over the evidence that passed the relev
 Insufficient evidence can only lead to `REVIEW`, never to `BLOCK`. The text-level decision is the most
 severe claim decision (`NO_CHECK_NEEDED < ALLOW < REVIEW < BLOCK`).
 
+## Web evidence (experimental)
+
+Off unless the server is started with `TAVILY_API_KEY` set. With `"source": "web"`, each claim is **sent to Tavily**
+(one advanced search, 2 credits at the time of writing) and the returned excerpts replace the corpus documents; the same policy decides.
+The server never opens the result pages itself. `document_id` is the page address and `bm25_score` is the search
+service's score. At most 10 claims per text. The same text can give another decision later, and this mode's
+accuracy has not been measured. With `--privacy hashed`, page addresses are stored as hashes.
+
 ## Errors
 
 Every error is JSON `{"error": "<code>", "message": "…"}`.
@@ -73,10 +83,14 @@ Every error is JSON `{"error": "<code>", "message": "…"}`.
 | Status | Code | When |
 |---|---|---|
 | 400 | `invalid_request`, `empty_text` | malformed body, blank text |
-| 413 | `text_too_long` | more than 4000 characters |
+| 400 | `web_search_disabled`, `too_many_claims` | no search key on this server; more than 10 claims in a web audit |
+| 400 | `invalid_upload` | `/v1/document` without a `file` form field |
+| 413 | `text_too_long`, `file_too_large` | more than 4000 characters; a document over 10 MB |
+| 422 | `unreadable_document` | unsupported, damaged, empty or scanned document |
 | 429 | `busy` | `--max-concurrent` audits (default 4, `AUDITGATE_MAX_CONCURRENT`) are already running |
 | 502 | `extraction_failed` | claims could not be extracted, including when the model service is down during extraction |
 | 502 | `model_service_error`, `model_service_bad_response` | the model service failed or answered unexpectedly |
+| 502 | `web_search_failed` | the search service failed, refused the key or reached its limit |
 | 503 | `model_service_unavailable` | the model service is not reachable |
 | 404 | `not_found`, `audit_store_disabled` | unknown audit id; storage is off |
 | 500 | `internal_error`, `audit_store_error` | unexpected pipeline error; the audit log could not be read |
