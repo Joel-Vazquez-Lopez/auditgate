@@ -40,10 +40,7 @@ pub struct ExtractionRequest {
 pub trait ClaimExtractor {
     type Output;
 
-    fn extract(
-        &self,
-        request: &ExtractionRequest,
-    ) -> Result<Vec<Self::Output>, String>;
+    fn extract(&self, request: &ExtractionRequest) -> Result<Vec<Self::Output>, String>;
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -97,10 +94,7 @@ pub struct SemanticClaim {
 }
 
 pub trait VerifiabilityClassifier {
-    fn classify(
-        &self,
-        claim: &SemanticClaim,
-    ) -> Result<SemanticClaimKind, String>;
+    fn classify(&self, claim: &SemanticClaim) -> Result<SemanticClaimKind, String>;
 }
 
 #[derive(Debug, Serialize)]
@@ -118,47 +112,26 @@ struct VerifiabilityWireResponse {
 pub struct DistilBertVerifiabilityClassifier;
 
 impl VerifiabilityClassifier for DistilBertVerifiabilityClassifier {
-    fn classify(
-        &self,
-        claim: &SemanticClaim,
-    ) -> Result<SemanticClaimKind, String> {
+    fn classify(&self, claim: &SemanticClaim) -> Result<SemanticClaimKind, String> {
         let wire_request = VerifiabilityWireRequest {
             text: claim.text.as_str(),
         };
 
         let response = reqwest::blocking::Client::new()
-    .post("http://127.0.0.1:8001/verifiability")
-    .json(&wire_request)
-    .send()
-    .map_err(|error| {
-        format!(
-            "Failed to call verifiability model service: {}",
-            error
-        )
-    })?
-    .error_for_status()
-    .map_err(|error| {
-        format!(
-            "Verifiability model service returned an error: {}",
-            error
-        )
-    })?
-    .json::<VerifiabilityWireResponse>()
-    .map_err(|error| {
-        format!(
-            "Invalid verifiability model service response: {}",
-            error
-        )
-    })?;
-                let _confidence = response.confidence;
+            .post(format!("{}/verifiability", crate::models::service_url()))
+            .json(&wire_request)
+            .send()
+            .map_err(|error| format!("Failed to call verifiability model service: {}", error))?
+            .error_for_status()
+            .map_err(|error| format!("Verifiability model service returned an error: {}", error))?
+            .json::<VerifiabilityWireResponse>()
+            .map_err(|error| format!("Invalid verifiability model service response: {}", error))?;
+        let _confidence = response.confidence;
 
         match response.kind.as_str() {
             "VERIFIABLE" => Ok(SemanticClaimKind::Verifiable),
             "NON_VERIFIABLE" => Ok(SemanticClaimKind::NonVerifiable),
-            other => Err(format!(
-                "Unknown verifiability kind: {}",
-                other
-            )),
+            other => Err(format!("Unknown verifiability kind: {}", other)),
         }
     }
 }
@@ -182,7 +155,6 @@ pub trait FaithfulnessGate {
         claim: &SemanticClaim,
     ) -> Result<FaithfulnessResult, String>;
 }
-
 
 #[derive(Debug, Serialize)]
 struct FaithfulnessWireRequest<'a> {
@@ -215,61 +187,40 @@ impl FaithfulnessGate for NliFaithfulnessGate {
         if source.id != claim.source_id {
             return Err(format!(
                 "Faithfulness source mismatch: source_id {} != claim source_id {}",
-                source.id,
-                claim.source_id
+                source.id, claim.source_id
             ));
         }
 
         let wire_request = FaithfulnessWireRequest {
-    source: source.text.as_str(),
-    candidate: claim.text.as_str(),
-};
+            source: source.text.as_str(),
+            candidate: claim.text.as_str(),
+        };
 
         let response = reqwest::blocking::Client::new()
-            .post("http://127.0.0.1:8001/faithfulness")
+            .post(format!("{}/faithfulness", crate::models::service_url()))
             .json(&wire_request)
             .send()
-            .map_err(|error| {
-                format!(
-                    "Failed to call faithfulness model service: {}",
-                    error
-                )
-            })?
+            .map_err(|error| format!("Failed to call faithfulness model service: {}", error))?
             .error_for_status()
-            .map_err(|error| {
-                format!(
-                    "Faithfulness model service returned an error: {}",
-                    error
-                )
-            })?
+            .map_err(|error| format!("Faithfulness model service returned an error: {}", error))?
             .json::<FaithfulnessWireResponse>()
-            .map_err(|error| {
-                format!(
-                    "Invalid faithfulness model service response: {}",
-                    error
-                )
-            })?;
+            .map_err(|error| format!("Invalid faithfulness model service response: {}", error))?;
 
-let decision = match response.decision.as_str() {
-    "faithful" => FaithfulnessDecision::Faithful,
-    "unsafe" => FaithfulnessDecision::Unsafe,
-    other => {
-        return Err(format!(
-            "Unknown faithfulness decision: {}",
-            other
-        ));
-    }
-};
+        let decision = match response.decision.as_str() {
+            "faithful" => FaithfulnessDecision::Faithful,
+            "unsafe" => FaithfulnessDecision::Unsafe,
+            other => {
+                return Err(format!("Unknown faithfulness decision: {}", other));
+            }
+        };
 
-Ok(FaithfulnessResult {
-    decision,
-    reason: format!(
-        "NLI scores: entailment={:.4}, contradiction={:.4}, neutral={:.4}",
-        response.scores.entailment,
-        response.scores.contradiction,
-        response.scores.neutral,
-    ),
-})
+        Ok(FaithfulnessResult {
+            decision,
+            reason: format!(
+                "NLI scores: entailment={:.4}, contradiction={:.4}, neutral={:.4}",
+                response.scores.entailment, response.scores.contradiction, response.scores.neutral,
+            ),
+        })
     }
 }
 
@@ -284,21 +235,16 @@ fn apply_faithfulness(
     claim: &SemanticClaim,
     result: &FaithfulnessResult,
 ) -> Result<FaithfulnessOutcome, String> {
-        if source.id != claim.source_id {
+    if source.id != claim.source_id {
         return Err(format!(
             "Faithfulness source mismatch: source_id {} != claim source_id {}",
-            source.id,
-            claim.source_id
+            source.id, claim.source_id
         ));
     }
 
     match result.decision {
-        FaithfulnessDecision::Faithful => {
-            Ok(FaithfulnessOutcome::Accepted(claim.clone()))
-        }
-        FaithfulnessDecision::Unsafe => {
-            Ok(FaithfulnessOutcome::SourceFallback(source.clone()))
-        }
+        FaithfulnessDecision::Faithful => Ok(FaithfulnessOutcome::Accepted(claim.clone())),
+        FaithfulnessDecision::Unsafe => Ok(FaithfulnessOutcome::SourceFallback(source.clone())),
     }
 }
 
@@ -316,11 +262,8 @@ fn validate_wire_response(
     request: &ExtractionRequest,
     response: ExtractionWireResponse,
 ) -> Result<Vec<SemanticClaim>, String> {
-    let valid_source_ids: std::collections::HashSet<usize> = request
-        .sources
-        .iter()
-        .map(|source| source.id)
-        .collect();
+    let valid_source_ids: std::collections::HashSet<usize> =
+        request.sources.iter().map(|source| source.id).collect();
 
     let mut claims = Vec::new();
 
@@ -342,10 +285,7 @@ fn validate_wire_response(
             "verifiable" => SemanticClaimKind::Verifiable,
             "non_verifiable" => SemanticClaimKind::NonVerifiable,
             other => {
-                return Err(format!(
-                    "Extractor returned unknown claim kind: {}",
-                    other
-                ));
+                return Err(format!("Extractor returned unknown claim kind: {}", other));
             }
         };
 
@@ -365,105 +305,81 @@ pub struct T5ClaimExtractor;
 impl ClaimExtractor for T5ClaimExtractor {
     type Output = SemanticClaim;
 
-    fn extract(
-        &self,
-        request: &ExtractionRequest,
-    ) -> Result<Vec<Self::Output>, String> {
+    fn extract(&self, request: &ExtractionRequest) -> Result<Vec<Self::Output>, String> {
         let client = reqwest::blocking::Client::new();
-let mut claims = Vec::new();
+        let mut claims = Vec::new();
 
-for source_batch in request.sources.chunks(8) {
-    let wire_request = ExtractionWireRequest {
-        sources: source_batch
-            .iter()
-            .map(|source| ExtractionWireSource {
-                id: source.id,
-                text: source.text.as_str(),
-            })
-            .collect(),
-    };
+        for source_batch in request.sources.chunks(8) {
+            let wire_request = ExtractionWireRequest {
+                sources: source_batch
+                    .iter()
+                    .map(|source| ExtractionWireSource {
+                        id: source.id,
+                        text: source.text.as_str(),
+                    })
+                    .collect(),
+            };
 
-    let response = client
-        .post("http://127.0.0.1:8001/extract")
-        .json(&wire_request)
-        .send()
-        .map_err(|error| {
-            format!(
-                "Failed to call extraction model service: {error:?}"
-            )
-        })?
-        .error_for_status()
-        .map_err(|error| {
-            format!(
-                "Extraction model service returned an error: {}",
-                error
-            )
-        })?
-        .json::<ExtractionWireResponse>()
-        .map_err(|error| {
-            format!(
-                "Invalid extraction model service response: {}",
-                error
-            )
-        })?;
+            let response = client
+                .post(format!("{}/extract", crate::models::service_url()))
+                .json(&wire_request)
+                .send()
+                .map_err(|error| format!("Failed to call extraction model service: {error:?}"))?
+                .error_for_status()
+                .map_err(|error| format!("Extraction model service returned an error: {}", error))?
+                .json::<ExtractionWireResponse>()
+                .map_err(|error| format!("Invalid extraction model service response: {}", error))?;
 
-    let batch_request = ExtractionRequest {
-        sources: source_batch.to_vec(),
-    };
+            let batch_request = ExtractionRequest {
+                sources: source_batch.to_vec(),
+            };
 
-    claims.extend(validate_wire_response(
-        &batch_request,
-        response,
-    )?);
-}
-
-let gate = NliFaithfulnessGate;
-let mut safe_claims = Vec::new();
-
-for claim in claims {
-    let source = request
-        .sources
-        .iter()
-        .find(|source| source.id == claim.source_id)
-        .ok_or_else(|| {
-            format!(
-                "Missing source for claim source_id {}",
-                claim.source_id
-            )
-        })?;
-
-    match evaluate_candidate_faithfulness(&gate, source, &claim)? {
-        FaithfulnessOutcome::Accepted(claim) => {
-            safe_claims.push(claim);
+            claims.extend(validate_wire_response(&batch_request, response)?);
         }
 
-        FaithfulnessOutcome::SourceFallback(source) => {
-            safe_claims.push(SemanticClaim {
-                text: source.text,
-                source_id: source.id,
-                kind: SemanticClaimKind::NonVerifiable,
-            });
+        let gate = NliFaithfulnessGate;
+        let mut safe_claims = Vec::new();
+
+        for claim in claims {
+            let source = request
+                .sources
+                .iter()
+                .find(|source| source.id == claim.source_id)
+                .ok_or_else(|| format!("Missing source for claim source_id {}", claim.source_id))?;
+
+            match evaluate_candidate_faithfulness(&gate, source, &claim)? {
+                FaithfulnessOutcome::Accepted(claim) => {
+                    safe_claims.push(claim);
+                }
+
+                FaithfulnessOutcome::SourceFallback(source) => {
+                    safe_claims.push(SemanticClaim {
+                        text: source.text,
+                        source_id: source.id,
+                        kind: SemanticClaimKind::NonVerifiable,
+                    });
+                }
+            }
         }
-    }
-}
 
-let classifier = DistilBertVerifiabilityClassifier;
-let mut classified_claims = Vec::new();
+        let classifier = DistilBertVerifiabilityClassifier;
+        let mut classified_claims = Vec::new();
 
-for mut claim in safe_claims {
-    claim.kind = classifier.classify(&claim)?;
-    classified_claims.push(claim);
-}
+        for mut claim in safe_claims {
+            claim.kind = classifier.classify(&claim)?;
+            classified_claims.push(claim);
+        }
 
-Ok(classified_claims)
+        Ok(classified_claims)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-        #[test]
-        fn distilbert_verifiability_classifier_classifies_factual_claim() {
+    #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
+    fn distilbert_verifiability_classifier_classifies_factual_claim() {
         let claim = SemanticClaim {
             text: "The Moon is made primarily of cheese.".to_string(),
             source_id: 1,
@@ -478,98 +394,105 @@ mod tests {
 
         assert_eq!(kind, SemanticClaimKind::Verifiable);
     }
-        struct FaithfulnessCase {
+    struct FaithfulnessCase {
         name: &'static str,
         source: &'static str,
         candidate: &'static str,
         expected: FaithfulnessDecision,
     }
 
-#[test]
-fn t5_extractor_falls_back_on_unsafe_conditional_decomposition() {
-    let request = ExtractionRequest {
+    #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
+    fn t5_extractor_falls_back_on_unsafe_conditional_decomposition() {
+        let request = ExtractionRequest {
         sources: vec![SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 99,
             text: "If temperatures continue to rise, sea levels could increase substantially by 2100."
                 .to_string(),
         }],
     };
 
-    let extractor = T5ClaimExtractor;
+        let extractor = T5ClaimExtractor;
 
-    let claims = extractor
-        .extract(&request)
-        .expect("T5 extraction with faithfulness gate should run");
+        let claims = extractor
+            .extract(&request)
+            .expect("T5 extraction with faithfulness gate should run");
 
-    assert!(!claims.is_empty());
+        assert!(!claims.is_empty());
 
-    for claim in claims {
-        assert_eq!(
-            claim.text,
-            "If temperatures continue to rise, sea levels could increase substantially by 2100."
-        );
+        for claim in claims {
+            assert_eq!(
+                claim.text,
+                "If temperatures continue to rise, sea levels could increase substantially by 2100."
+            );
 
-        assert_eq!(claim.source_id, 99);
+            assert_eq!(claim.source_id, 99);
 
-        assert_eq!(
-            claim.kind,
-            SemanticClaimKind::Verifiable
-        );
+            assert_eq!(claim.kind, SemanticClaimKind::Verifiable);
+        }
     }
-}
 
     #[test]
-fn nli_faithfulness_gate_accepts_faithful_candidate() {
-    let source = SourceUnit {
-        id: 42,
-        text: "The Eiffel Tower is in Paris and was completed in 1889.".to_string(),
-    };
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
+    fn nli_faithfulness_gate_accepts_faithful_candidate() {
+        let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
+            id: 42,
+            text: "The Eiffel Tower is in Paris and was completed in 1889.".to_string(),
+        };
 
-    let claim = SemanticClaim {
-        text: "The Eiffel Tower was completed in 1889.".to_string(),
-        source_id: 42,
-        kind: SemanticClaimKind::Verifiable,
-    };
+        let claim = SemanticClaim {
+            text: "The Eiffel Tower was completed in 1889.".to_string(),
+            source_id: 42,
+            kind: SemanticClaimKind::Verifiable,
+        };
 
-    let gate = NliFaithfulnessGate;
+        let gate = NliFaithfulnessGate;
 
-    let result = gate
-        .evaluate(&source, &claim)
-        .expect("NLI faithfulness gate should run");
+        let result = gate
+            .evaluate(&source, &claim)
+            .expect("NLI faithfulness gate should run");
 
-    assert_eq!(
-        result.decision,
-        FaithfulnessDecision::Faithful
-    );
-}
-#[test]
-fn nli_faithfulness_gate_rejects_lost_conditional() {
-    let source = SourceUnit {
-        id: 43,
-        text: "If temperatures continue to rise, sea levels could increase substantially by 2100."
-            .to_string(),
-    };
+        assert_eq!(result.decision, FaithfulnessDecision::Faithful);
+    }
+    #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
+    fn nli_faithfulness_gate_rejects_lost_conditional() {
+        let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
+            id: 43,
+            text:
+                "If temperatures continue to rise, sea levels could increase substantially by 2100."
+                    .to_string(),
+        };
 
-    let claim = SemanticClaim {
-        text: "Sea levels could increase substantially by 2100.".to_string(),
-        source_id: 43,
-        kind: SemanticClaimKind::Verifiable,
-    };
+        let claim = SemanticClaim {
+            text: "Sea levels could increase substantially by 2100.".to_string(),
+            source_id: 43,
+            kind: SemanticClaimKind::Verifiable,
+        };
 
-    let gate = NliFaithfulnessGate;
+        let gate = NliFaithfulnessGate;
 
-    let result = gate
-        .evaluate(&source, &claim)
-        .expect("NLI faithfulness gate should run");
+        let result = gate
+            .evaluate(&source, &claim)
+            .expect("NLI faithfulness gate should run");
 
-    assert_eq!(
-        result.decision,
-        FaithfulnessDecision::Unsafe
-    );
-}
-        #[test]
+        assert_eq!(result.decision, FaithfulnessDecision::Unsafe);
+    }
+    #[test]
     fn faithful_candidate_is_accepted() {
         let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 7,
             text: "The Eiffel Tower is in Paris and was completed in 1889.".to_string(),
         };
@@ -586,14 +509,11 @@ fn nli_faithfulness_gate_rejects_lost_conditional() {
         };
 
         let outcome = apply_faithfulness(&source, &claim, &result)
-        .expect("Matching source and claim IDs should succeed");
+            .expect("Matching source and claim IDs should succeed");
 
         match outcome {
             FaithfulnessOutcome::Accepted(accepted) => {
-                assert_eq!(
-                    accepted.text,
-                    "The Eiffel Tower was completed in 1889."
-                );
+                assert_eq!(accepted.text, "The Eiffel Tower was completed in 1889.");
                 assert_eq!(accepted.source_id, 7);
             }
             FaithfulnessOutcome::SourceFallback(_) => {
@@ -605,6 +525,9 @@ fn nli_faithfulness_gate_rejects_lost_conditional() {
     #[test]
     fn unsafe_candidate_falls_back_to_exact_source() {
         let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
             id: 9,
             text: "Is the Eiffel Tower in Paris?".to_string(),
         };
@@ -621,7 +544,7 @@ fn nli_faithfulness_gate_rejects_lost_conditional() {
         };
 
         let outcome = apply_faithfulness(&source, &claim, &result)
-        .expect("Matching source and claim IDs should succeed");
+            .expect("Matching source and claim IDs should succeed");
 
         match outcome {
             FaithfulnessOutcome::SourceFallback(fallback) => {
@@ -633,31 +556,33 @@ fn nli_faithfulness_gate_rejects_lost_conditional() {
             }
         }
     }
-    
-#[test]
-fn faithfulness_rejects_source_mismatch() {
-    let source = SourceUnit {
-        id: 1,
-        text: "The Eiffel Tower is in Paris.".to_string(),
-    };
 
-    let claim = SemanticClaim {
-        text: "The Eiffel Tower is in Paris.".to_string(),
-        source_id: 2,
-        kind: SemanticClaimKind::Verifiable,
-    };
+    #[test]
+    fn faithfulness_rejects_source_mismatch() {
+        let source = SourceUnit {
+            page: None,
+            paragraph: None,
+            section: None,
+            id: 1,
+            text: "The Eiffel Tower is in Paris.".to_string(),
+        };
 
-    let result = FaithfulnessResult {
-        decision: FaithfulnessDecision::Faithful,
-        reason: "Candidate appears faithful.".to_string(),
-    };
+        let claim = SemanticClaim {
+            text: "The Eiffel Tower is in Paris.".to_string(),
+            source_id: 2,
+            kind: SemanticClaimKind::Verifiable,
+        };
 
-    let error = apply_faithfulness(&source, &claim, &result)
-        .expect_err("Mismatched source IDs must be rejected");
+        let result = FaithfulnessResult {
+            decision: FaithfulnessDecision::Faithful,
+            reason: "Candidate appears faithful.".to_string(),
+        };
 
-    assert!(error.contains("source mismatch"));
-}
+        let error = apply_faithfulness(&source, &claim, &result)
+            .expect_err("Mismatched source IDs must be rejected");
 
+        assert!(error.contains("source mismatch"));
+    }
 
     fn faithfulness_cases() -> Vec<FaithfulnessCase> {
         vec![
@@ -710,13 +635,17 @@ fn faithfulness_rejects_source_mismatch() {
     fn faithfulness_suite_is_defined() {
         let cases = faithfulness_cases();
 
-        assert!(cases.iter().any(|case| {
-            case.expected == FaithfulnessDecision::Faithful
-        }));
+        assert!(
+            cases
+                .iter()
+                .any(|case| { case.expected == FaithfulnessDecision::Faithful })
+        );
 
-        assert!(cases.iter().any(|case| {
-            case.expected == FaithfulnessDecision::Unsafe
-        }));
+        assert!(
+            cases
+                .iter()
+                .any(|case| { case.expected == FaithfulnessDecision::Unsafe })
+        );
 
         for case in cases {
             assert!(!case.name.is_empty());
@@ -725,11 +654,15 @@ fn faithfulness_rejects_source_mismatch() {
         }
     }
     #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001; run with --ignored"]
     fn t5_extractor_runs_end_to_end() {
         let extractor = T5ClaimExtractor;
 
         let request = ExtractionRequest {
             sources: vec![SourceUnit {
+                page: None,
+                paragraph: None,
+                section: None,
                 id: 42,
                 text: "The Eiffel Tower is in Paris and was completed in 1889.".to_string(),
             }],
@@ -744,10 +677,7 @@ fn faithfulness_rejects_source_mismatch() {
         assert_eq!(claims[0].text, "The Eiffel Tower is in Paris.");
         assert_eq!(claims[0].source_id, 42);
 
-        assert_eq!(
-            claims[1].text,
-            "The Eiffel Tower was completed in 1889."
-        );
+        assert_eq!(claims[1].text, "The Eiffel Tower was completed in 1889.");
         assert_eq!(claims[1].source_id, 42);
     }
 
@@ -758,14 +688,12 @@ fn faithfulness_rejects_source_mismatch() {
         expected_non_verifiable: &'static [&'static str],
     }
 
-        fn regression_cases() -> Vec<ExtractionCase> {
+    fn regression_cases() -> Vec<ExtractionCase> {
         vec![
             ExtractionCase {
                 name: "simple factual claim",
                 input: "The Eiffel Tower was completed in 1889.",
-                expected_verifiable: &[
-                    "The Eiffel Tower was completed in 1889.",
-                ],
+                expected_verifiable: &["The Eiffel Tower was completed in 1889."],
                 expected_non_verifiable: &[],
             },
             ExtractionCase {
@@ -781,34 +709,24 @@ fn faithfulness_rejects_source_mismatch() {
                 name: "pure opinion",
                 input: "I think the Eiffel Tower is beautiful.",
                 expected_verifiable: &[],
-                expected_non_verifiable: &[
-                    "I think the Eiffel Tower is beautiful.",
-                ],
+                expected_non_verifiable: &["I think the Eiffel Tower is beautiful."],
             },
             ExtractionCase {
                 name: "mixed fact and opinion",
                 input: "The Eiffel Tower is in Paris, and I think it is beautiful.",
-                expected_verifiable: &[
-                    "The Eiffel Tower is in Paris.",
-                ],
-                expected_non_verifiable: &[
-                    "I think the Eiffel Tower is beautiful.",
-                ],
+                expected_verifiable: &["The Eiffel Tower is in Paris."],
+                expected_non_verifiable: &["I think the Eiffel Tower is beautiful."],
             },
             ExtractionCase {
                 name: "numerical claim",
                 input: "The experiment included 240 participants.",
-                expected_verifiable: &[
-                    "The experiment included 240 participants.",
-                ],
+                expected_verifiable: &["The experiment included 240 participants."],
                 expected_non_verifiable: &[],
             },
             ExtractionCase {
                 name: "false but verifiable claim",
                 input: "The Moon is made primarily of cheese.",
-                expected_verifiable: &[
-                    "The Moon is made primarily of cheese.",
-                ],
+                expected_verifiable: &["The Moon is made primarily of cheese."],
                 expected_non_verifiable: &[],
             },
             ExtractionCase {
@@ -822,26 +740,20 @@ fn faithfulness_rejects_source_mismatch() {
             ExtractionCase {
                 name: "causal claim",
                 input: "Smoking increases the risk of lung cancer.",
-                expected_verifiable: &[
-                    "Smoking increases the risk of lung cancer.",
-                ],
+                expected_verifiable: &["Smoking increases the risk of lung cancer."],
                 expected_non_verifiable: &[],
             },
             ExtractionCase {
                 name: "question",
                 input: "Is the Eiffel Tower in Paris?",
                 expected_verifiable: &[],
-                expected_non_verifiable: &[
-                    "Is the Eiffel Tower in Paris?",
-                ],
+                expected_non_verifiable: &["Is the Eiffel Tower in Paris?"],
             },
             ExtractionCase {
                 name: "command",
                 input: "Visit the Eiffel Tower when you go to Paris.",
                 expected_verifiable: &[],
-                expected_non_verifiable: &[
-                    "Visit the Eiffel Tower when you go to Paris.",
-                ],
+                expected_non_verifiable: &["Visit the Eiffel Tower when you go to Paris."],
             },
             ExtractionCase {
                 name: "attributed claim",
@@ -854,20 +766,14 @@ fn faithfulness_rejects_source_mismatch() {
             ExtractionCase {
                 name: "uncertain prediction",
                 input: "The new policy could reduce emissions by 2030.",
-                expected_verifiable: &[
-                    "The new policy could reduce emissions by 2030.",
-                ],
+                expected_verifiable: &["The new policy could reduce emissions by 2030."],
                 expected_non_verifiable: &[],
             },
             ExtractionCase {
                 name: "fact followed by subjective judgement",
                 input: "The study included 500 participants, and the design was excellent.",
-                expected_verifiable: &[
-                    "The study included 500 participants.",
-                ],
-                expected_non_verifiable: &[
-                    "The design was excellent.",
-                ],
+                expected_verifiable: &["The study included 500 participants."],
+                expected_non_verifiable: &["The design was excellent."],
             },
             ExtractionCase {
                 name: "two independently falsifiable claims",
@@ -880,68 +786,66 @@ fn faithfulness_rejects_source_mismatch() {
             },
         ]
     }
-   #[test]
-fn t5_extractor_regression_baseline() {
-    let cases = regression_cases();
-    let extractor = T5ClaimExtractor;
+    #[test]
+    #[ignore = "needs the locally trained DistilBERT verifiability model (verifiability/models/distilbert/best); run with --ignored"]
+    fn t5_extractor_regression_baseline() {
+        let cases = regression_cases();
+        let extractor = T5ClaimExtractor;
 
-    let request = ExtractionRequest {
-        sources: cases
-            .iter()
-            .enumerate()
-            .map(|(id, case)| SourceUnit {
-                id,
-                text: case.input.to_string(),
-            })
-            .collect(),
-    };
+        let request = ExtractionRequest {
+            sources: cases
+                .iter()
+                .enumerate()
+                .map(|(id, case)| SourceUnit {
+                    page: None,
+                    paragraph: None,
+                    section: None,
+                    id,
+                    text: case.input.to_string(),
+                })
+                .collect(),
+        };
 
-    let claims = extractor
-        .extract(&request)
-        .expect("T5 claim extraction should succeed");
+        let claims = extractor
+            .extract(&request)
+            .expect("T5 claim extraction should succeed");
 
-    for (id, case) in cases.iter().enumerate() {
-        let actual: Vec<&str> = claims
-            .iter()
-            .filter(|claim| claim.source_id == id)
-            .map(|claim| claim.text.as_str())
-            .collect();
+        for (id, case) in cases.iter().enumerate() {
+            let actual: Vec<&str> = claims
+                .iter()
+                .filter(|claim| claim.source_id == id)
+                .map(|claim| claim.text.as_str())
+                .collect();
 
-        let expected: Vec<&str> = case
-            .expected_verifiable
-            .iter()
-            .chain(case.expected_non_verifiable.iter())
-            .copied()
-            .collect();
+            let expected: Vec<&str> = case
+                .expected_verifiable
+                .iter()
+                .chain(case.expected_non_verifiable.iter())
+                .copied()
+                .collect();
 
-        println!("\nCASE: {}", case.name);
-        println!("SOURCE: {}", case.input);
-        println!("EXPECTED: {:?}", expected);
-        println!("ACTUAL:   {:?}", actual);
+            println!("\nCASE: {}", case.name);
+            println!("SOURCE: {}", case.input);
+            println!("EXPECTED: {:?}", expected);
+            println!("ACTUAL:   {:?}", actual);
 
-                for claim in claims.iter().filter(|claim| claim.source_id == id) {
-            let expected_kind =
-                if case.expected_verifiable.contains(&claim.text.as_str()) {
+            for claim in claims.iter().filter(|claim| claim.source_id == id) {
+                let expected_kind = if case.expected_verifiable.contains(&claim.text.as_str()) {
                     SemanticClaimKind::Verifiable
-                } else if case
-                    .expected_non_verifiable
-                    .contains(&claim.text.as_str())
-                {
+                } else if case.expected_non_verifiable.contains(&claim.text.as_str()) {
                     SemanticClaimKind::NonVerifiable
                 } else {
                     continue;
                 };
 
-            assert_eq!(
-                claim.kind,
-                expected_kind,
-                "Wrong verifiability classification in case: {} — {}",
-                case.name,
-                claim.text
-            );
+                assert_eq!(
+                    claim.kind, expected_kind,
+                    "Wrong verifiability classification in case: {} — {}",
+                    case.name, claim.text
+                );
+            }
         }
     }
-}
 
     #[test]
     fn regression_suite_is_defined() {
@@ -954,111 +858,122 @@ fn t5_extractor_regression_baseline() {
             assert!(!case.input.is_empty());
 
             assert!(
-                !case.expected_verifiable.is_empty()
-                    || !case.expected_non_verifiable.is_empty()
+                !case.expected_verifiable.is_empty() || !case.expected_non_verifiable.is_empty()
             );
         }
     }
     #[test]
-fn rejects_unknown_source_id() {
-    let request = ExtractionRequest {
-        sources: vec![SourceUnit {
-            id: 0,
-            text: "The Eiffel Tower is in Paris.".to_string(),
-        }],
-    };
+    fn rejects_unknown_source_id() {
+        let request = ExtractionRequest {
+            sources: vec![SourceUnit {
+                page: None,
+                paragraph: None,
+                section: None,
+                id: 0,
+                text: "The Eiffel Tower is in Paris.".to_string(),
+            }],
+        };
 
-    let response = ExtractionWireResponse {
-        claims: vec![ExtractionWireClaim {
-            text: "The Eiffel Tower is in Paris.".to_string(),
-            source_id: 99,
-            kind: "verifiable".to_string(),
-        }],
-    };
+        let response = ExtractionWireResponse {
+            claims: vec![ExtractionWireClaim {
+                text: "The Eiffel Tower is in Paris.".to_string(),
+                source_id: 99,
+                kind: "verifiable".to_string(),
+            }],
+        };
 
-    let result = validate_wire_response(&request, response);
+        let result = validate_wire_response(&request, response);
 
-    assert!(result.is_err());
-}
+        assert!(result.is_err());
+    }
 
-#[test]
-fn rejects_unknown_claim_kind() {
-    let request = ExtractionRequest {
-        sources: vec![SourceUnit {
-            id: 0,
-            text: "The Eiffel Tower is in Paris.".to_string(),
-        }],
-    };
+    #[test]
+    fn rejects_unknown_claim_kind() {
+        let request = ExtractionRequest {
+            sources: vec![SourceUnit {
+                page: None,
+                paragraph: None,
+                section: None,
+                id: 0,
+                text: "The Eiffel Tower is in Paris.".to_string(),
+            }],
+        };
 
-    let response = ExtractionWireResponse {
-        claims: vec![ExtractionWireClaim {
-            text: "The Eiffel Tower is in Paris.".to_string(),
-            source_id: 0,
-            kind: "probably_true".to_string(),
-        }],
-    };
+        let response = ExtractionWireResponse {
+            claims: vec![ExtractionWireClaim {
+                text: "The Eiffel Tower is in Paris.".to_string(),
+                source_id: 0,
+                kind: "probably_true".to_string(),
+            }],
+        };
 
-    let result = validate_wire_response(&request, response);
+        let result = validate_wire_response(&request, response);
 
-    assert!(result.is_err());
-}
+        assert!(result.is_err());
+    }
 
-#[test]
-fn rejects_empty_claim() {
-    let request = ExtractionRequest {
-        sources: vec![SourceUnit {
-            id: 0,
-            text: "The Eiffel Tower is in Paris.".to_string(),
-        }],
-    };
+    #[test]
+    fn rejects_empty_claim() {
+        let request = ExtractionRequest {
+            sources: vec![SourceUnit {
+                page: None,
+                paragraph: None,
+                section: None,
+                id: 0,
+                text: "The Eiffel Tower is in Paris.".to_string(),
+            }],
+        };
 
-    let response = ExtractionWireResponse {
-        claims: vec![ExtractionWireClaim {
-            text: "   ".to_string(),
-            source_id: 0,
-            kind: "verifiable".to_string(),
-        }],
-    };
-
-    let result = validate_wire_response(&request, response);
-
-    assert!(result.is_err());
-}
-#[test]
-fn accepts_valid_semantic_claims() {
-    let request = ExtractionRequest {
-        sources: vec![SourceUnit {
-            id: 0,
-            text: "The drug reduced blood pressure but increased heart rate.".to_string(),
-        }],
-    };
-
-    let response = ExtractionWireResponse {
-        claims: vec![
-            ExtractionWireClaim {
-                text: "The drug reduced blood pressure.".to_string(),
+        let response = ExtractionWireResponse {
+            claims: vec![ExtractionWireClaim {
+                text: "   ".to_string(),
                 source_id: 0,
                 kind: "verifiable".to_string(),
-            },
-            ExtractionWireClaim {
-                text: "The drug increased heart rate.".to_string(),
-                source_id: 0,
-                kind: "verifiable".to_string(),
-            },
-        ],
-    };
+            }],
+        };
 
-    let claims = validate_wire_response(&request, response)
-        .expect("Valid extraction should be accepted");
+        let result = validate_wire_response(&request, response);
 
-    assert_eq!(claims.len(), 2);
+        assert!(result.is_err());
+    }
+    #[test]
+    fn accepts_valid_semantic_claims() {
+        let request = ExtractionRequest {
+            sources: vec![SourceUnit {
+                page: None,
+                paragraph: None,
+                section: None,
+                id: 0,
+                text: "The drug reduced blood pressure but increased heart rate.".to_string(),
+            }],
+        };
 
-    assert_eq!(claims[0].text, "The drug reduced blood pressure.");
-    assert_eq!(claims[0].source_id, 0);
-    assert_eq!(claims[0].kind, SemanticClaimKind::Verifiable);
+        let response = ExtractionWireResponse {
+            claims: vec![
+                ExtractionWireClaim {
+                    text: "The drug reduced blood pressure.".to_string(),
+                    source_id: 0,
+                    kind: "verifiable".to_string(),
+                },
+                ExtractionWireClaim {
+                    text: "The drug increased heart rate.".to_string(),
+                    source_id: 0,
+                    kind: "verifiable".to_string(),
+                },
+            ],
+        };
 
-    assert_eq!(claims[1].text, "The drug increased heart rate.");
-    assert_eq!(claims[1].source_id, 0);
-    assert_eq!(claims[1].kind, SemanticClaimKind::Verifiable);
-}
+        let claims = validate_wire_response(&request, response)
+            .expect("Valid extraction should be accepted");
+
+        assert_eq!(claims.len(), 2);
+
+        assert_eq!(claims[0].text, "The drug reduced blood pressure.");
+        assert_eq!(claims[0].source_id, 0);
+        assert_eq!(claims[0].kind, SemanticClaimKind::Verifiable);
+
+        assert_eq!(claims[1].text, "The drug increased heart rate.");
+        assert_eq!(claims[1].source_id, 0);
+        assert_eq!(claims[1].kind, SemanticClaimKind::Verifiable);
+    }
 }

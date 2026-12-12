@@ -1,0 +1,365 @@
+//! HTTP API integration tests: start the real binary with the deterministic stub models (no model
+//! service, no downloads) and exercise every endpoint, including error paths and audit persistence.
+
+use std::io::{BufRead, BufReader};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+struct Server {
+    child: Child,
+    base: String,
+    _dir: tempfile::TempDir,
+    log: std::path::PathBuf,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+fn start(privacy: &str) -> Server {
+    start_with(privacy, &[])
+}
+
+fn start_with(privacy: &str, extra: &[&str]) -> Server {
+    start_env(privacy, extra, &[])
+}
+
+fn start_env(privacy: &str, extra: &[&str], env: &[(&str, &str)]) -> Server {
+    let dir = tempfile::tempdir().unwrap();
+    let log = dir.path().join("audit.jsonl");
+    let port = free_port();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_auditgate"))
+        .env_remove("TAVILY_API_KEY")
+        .envs(env.iter().copied())
+        .args([
+            "serve",
+            "--stub-models",
+            "--addr",
+            &format!("127.0.0.1:{port}"),
+        ])
+        .args([
+            "--corpus",
+            "examples/corpus.jsonl",
+            "--policy",
+            "config/policy.v2.json",
+        ])
+        .args(["--audit-log", log.to_str().unwrap(), "--privacy", privacy])
+        .args(extra)
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("start auditgate");
+    // Drain stderr (structured logs) so the child never blocks on a full pipe.
+    let stderr = child.stderr.take().unwrap();
+    std::thread::spawn(move || for _ in BufReader::new(stderr).lines() {});
+    let base = format!("http://127.0.0.1:{port}");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while reqwest::blocking::get(format!("{base}/health")).is_err() {
+        assert!(Instant::now() < deadline, "server did not start");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Server {
+        child,
+        base,
+        _dir: dir,
+        log,
+    }
+}
+
+fn post(base: &str, body: serde_json::Value) -> (u16, serde_json::Value) {
+    let r = reqwest::blocking::Client::new()
+        .post(format!("{base}/v1/audit"))
+        .json(&body)
+        .send()
+        .unwrap();
+    (r.status().as_u16(), r.json().unwrap())
+}
+
+#[test]
+fn health_and_policy() {
+    let s = start("hashed");
+    let h: serde_json::Value = reqwest::blocking::get(format!("{}/health", s.base))
+        .unwrap()
+        .json()
+        .unwrap();
+    assert_eq!(h["status"], "ok");
+    assert!(
+        h["policy_version"]
+            .as_str()
+            .unwrap()
+            .ends_with("+stub-models")
+    );
+    let p: serde_json::Value = reqwest::blocking::get(format!("{}/v1/policy", s.base))
+        .unwrap()
+        .json()
+        .unwrap();
+    assert!(p["decision"]["support_threshold"].is_number());
+    let c: serde_json::Value = reqwest::blocking::get(format!("{}/v1/corpus", s.base))
+        .unwrap()
+        .json()
+        .unwrap();
+    assert_eq!(
+        c,
+        serde_json::json!({"name": "corpus.jsonl", "documents": 4, "web_search": false})
+    );
+}
+
+#[test]
+fn audit_returns_claims_with_provenance_and_is_stored_hashed() {
+    let s = start("hashed");
+    let text = "Uppsala University is the oldest university in Sweden. The moon is made of cheese.";
+    let (status, body) = post(&s.base, serde_json::json!({ "text": text }));
+    assert_eq!(status, 200, "{body}");
+    assert!(
+        ["ALLOW", "REVIEW", "BLOCK", "NO_CHECK_NEEDED"]
+            .contains(&body["decision"].as_str().unwrap())
+    );
+    let claims = body["claims"].as_array().unwrap();
+    assert_eq!(claims.len(), 2);
+    for c in claims {
+        assert!(c["status"].is_string() && c["decision"].is_string() && c["reason"].is_string());
+        assert!(c["source_index"].is_number());
+    }
+    // The unsupported claim must never be blocked merely for lacking evidence.
+    assert_ne!(claims[1]["decision"], "BLOCK");
+
+    let id = body["id"].as_str().unwrap();
+    let stored: serde_json::Value = reqwest::blocking::get(format!("{}/v1/audits/{id}", s.base))
+        .unwrap()
+        .json()
+        .unwrap();
+    assert_eq!(stored["id"], id);
+    let raw = std::fs::read_to_string(&s.log).unwrap();
+    assert!(raw.contains("input_sha256"));
+    assert!(
+        !raw.contains("cheese"),
+        "hashed mode must not store submitted text"
+    );
+}
+
+#[test]
+fn full_privacy_mode_stores_text() {
+    let s = start("full");
+    let (status, _) = post(
+        &s.base,
+        serde_json::json!({ "text": "The moon is made of cheese." }),
+    );
+    assert_eq!(status, 200);
+    assert!(std::fs::read_to_string(&s.log).unwrap().contains("cheese"));
+}
+
+#[test]
+fn errors_are_json_with_codes() {
+    let s = start("hashed");
+    let (status, body) = post(&s.base, serde_json::json!({ "text": "   " }));
+    assert_eq!(
+        (status, body["error"].as_str().unwrap()),
+        (400, "empty_text")
+    );
+    let (status, body) = post(&s.base, serde_json::json!({ "text": "a".repeat(4001) }));
+    assert_eq!(status, 413, "{body}");
+    assert!(body["error"].is_string());
+    let r = reqwest::blocking::get(format!("{}/v1/audits/ag_missing", s.base)).unwrap();
+    assert_eq!(r.status().as_u16(), 404);
+}
+
+#[test]
+fn requests_above_the_limit_are_refused_and_slots_are_released() {
+    let text =
+        serde_json::json!({"text": "Uppsala University is the oldest university in Sweden."});
+    let full = start_with("hashed", &["--max-concurrent", "0"]);
+    let (status, body) = post(&full.base, text.clone());
+    assert_eq!((status, body["error"].as_str()), (429, Some("busy")));
+    let one = start_with("hashed", &["--max-concurrent", "1"]);
+    for _ in 0..3 {
+        assert_eq!(post(&one.base, text.clone()).0, 200);
+    }
+}
+
+/// Fake search service: checks the key is sent as a header and answers every query with `reply`.
+fn search_service(status: &'static str, reply: serde_json::Value) -> String {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut raw = Vec::new();
+            let mut buf = [0u8; 4096];
+            let head = loop {
+                let n = stream.read(&mut buf).unwrap();
+                raw.extend_from_slice(&buf[..n]);
+                let text = String::from_utf8_lossy(&raw).to_string();
+                if let Some((head, body)) = text.split_once("\r\n\r\n")
+                    && serde_json::from_str::<serde_json::Value>(body).is_ok()
+                {
+                    break head.to_lowercase();
+                }
+                assert!(n > 0);
+            };
+            assert!(head.contains("authorization: bearer test-key"));
+            let reply = reply.to_string();
+            write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}", reply.len()).unwrap();
+        }
+    });
+    url
+}
+
+const PAGE: &str = "https://example.org/great-wall";
+
+fn web_server(status: &'static str) -> Server {
+    let reply = serde_json::json!({"results": [{"url": PAGE, "title": "Great Wall", "score": 0.9,
+        "content": "The Great Wall of China is not visible from the Moon. [...] It is long."}]});
+    start_env(
+        "hashed",
+        &["--web-search-url", &search_service(status, reply)],
+        &[("TAVILY_API_KEY", "test-key")],
+    )
+}
+
+#[test]
+fn web_search_is_off_without_a_key() {
+    let s = start("hashed");
+    let (status, body) = post(
+        &s.base,
+        serde_json::json!({"text": "The moon is made of cheese.", "source": "web"}),
+    );
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (400, Some("web_search_disabled"))
+    );
+}
+
+#[test]
+fn web_audit_links_its_sources_and_stores_no_address() {
+    let s = web_server("200 OK");
+    let text = "The Great Wall of China is visible from the Moon.";
+    let (status, body) = post(&s.base, serde_json::json!({"text": text, "source": "web"}));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(body["source"], "web");
+    assert_eq!(body["decision"], "BLOCK");
+    assert_eq!(body["claims"][0]["evidence"][0]["document_id"], PAGE);
+    let raw = std::fs::read_to_string(&s.log).unwrap();
+    assert!(raw.contains("\"source\":\"web\"") && !raw.contains("example.org"));
+    // The corpus stays the default, also when a key is set.
+    let (_, body) = post(&s.base, serde_json::json!({ "text": text }));
+    assert_eq!(body["source"], "corpus");
+}
+
+#[test]
+fn web_search_failures_and_long_texts_give_no_decision() {
+    let s = web_server("401 Unauthorized");
+    let (status, body) = post(
+        &s.base,
+        serde_json::json!({"text": "The moon is made of cheese.", "source": "web"}),
+    );
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (502, Some("web_search_failed"))
+    );
+    assert!(!body.to_string().contains("test-key"));
+    let (status, body) = post(
+        &s.base,
+        serde_json::json!({"text": "The moon is made of cheese. ".repeat(11), "source": "web"}),
+    );
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (400, Some("too_many_claims"))
+    );
+}
+
+fn upload(base: &str, name: &str, bytes: Vec<u8>) -> (u16, serde_json::Value) {
+    // The multipart body is built by hand to avoid another reqwest feature.
+    let mut body = format!(
+        "--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend(bytes);
+    body.extend(b"\r\n--B--\r\n");
+    let r = reqwest::blocking::Client::new()
+        .post(format!("{base}/v1/document"))
+        .header("Content-Type", "multipart/form-data; boundary=B")
+        .body(body)
+        .send()
+        .unwrap();
+    (r.status().as_u16(), r.json().unwrap())
+}
+
+fn docx(paragraphs: &[&str]) -> Vec<u8> {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    zip.start_file("word/document.xml", zip::write::FileOptions::default())
+        .unwrap();
+    let body: String = paragraphs
+        .iter()
+        .map(|p| format!("<w:p><w:r><w:t>{p}</w:t></w:r></w:p>"))
+        .collect();
+    write!(
+        zip,
+        "<w:document xmlns:w=\"w\"><w:body>{body}</w:body></w:document>"
+    )
+    .unwrap();
+    zip.finish().unwrap().into_inner()
+}
+
+#[test]
+fn uploaded_documents_become_text() {
+    let s = start("hashed");
+    let (status, body) = upload(
+        &s.base,
+        "note.txt",
+        b"One line\r\nwrapped.\r\n\r\nSecond.".to_vec(),
+    );
+    assert_eq!(
+        (status, body["text"].as_str()),
+        (200, Some("One line wrapped.\nSecond."))
+    );
+    let (status, body) = upload(
+        &s.base,
+        "Report.DOCX",
+        docx(&["First claim.", "Second claim."]),
+    );
+    assert_eq!(
+        (status, body["text"].as_str()),
+        (200, Some("First claim.\nSecond claim."))
+    );
+    let (status, body) = upload(&s.base, "long.md", "word ".repeat(2000).into_bytes());
+    assert_eq!((status, body["truncated"].as_bool()), (200, Some(true)));
+    assert_eq!(body["text"].as_str().unwrap().chars().count(), 4000);
+    assert!(!s.log.exists(), "reading a document stores nothing");
+}
+
+#[test]
+fn unreadable_documents_are_refused_and_the_server_survives() {
+    let s = start("hashed");
+    for (name, bytes) in [
+        ("a.exe", b"x".to_vec()),
+        ("a.txt", vec![0xff, 0xfe]),
+        ("a.txt", b"  ".to_vec()),
+        ("a.pdf", b"%PDF-1.4 broken".to_vec()),
+        ("a.docx", b"not a zip".to_vec()),
+    ] {
+        let (status, body) = upload(&s.base, name, bytes);
+        assert_eq!(
+            (status, body["error"].as_str()),
+            (422, Some("unreadable_document")),
+            "{name}: {body}"
+        );
+    }
+    let (status, body) = upload(&s.base, "big.txt", vec![b'a'; 10 * 1024 * 1024 + 1]);
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (413, Some("file_too_large"))
+    );
+    assert_eq!(upload(&s.base, "ok.txt", b"Fine.".to_vec()).0, 200);
+}

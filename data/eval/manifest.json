@@ -1,0 +1,73 @@
+{
+  "files": {
+    "scifact_pairs_fit": "scifact_pairs_fit.jsonl",
+    "scifact_claims_fit": "scifact_claims_fit.jsonl",
+    "scifact_pairs_calib": "scifact_pairs_calib.jsonl",
+    "scifact_claims_calib": "scifact_claims_calib.jsonl",
+    "scifact_pairs_test": "scifact_pairs_test.jsonl",
+    "scifact_claims_test": "scifact_claims_test.jsonl",
+    "scifact_corpus": "scifact_corpus.jsonl",
+    "scifact_pairs_test_unrelated": "scifact_pairs_test_unrelated.jsonl",
+    "climatefever_pairs": "climatefever_pairs.jsonl",
+    "climatefever_claims": "climatefever_claims.jsonl",
+    "climatefever_corpus": "climatefever_corpus.jsonl"
+  },
+  "counts": {
+    "scifact_pairs_fit": {
+      "contradicted": 280,
+      "insufficient_evidence": 1286,
+      "supported": 482
+    },
+    "scifact_claims_fit": {
+      "contradicted": 146,
+      "insufficient_evidence": 240,
+      "supported": 258
+    },
+    "scifact_pairs_calib": {
+      "insufficient_evidence": 330,
+      "supported": 134,
+      "contradicted": 61
+    },
+    "scifact_claims_calib": {
+      "insufficient_evidence": 64,
+      "supported": 74,
+      "contradicted": 27
+    },
+    "scifact_pairs_test": {
+      "insufficient_evidence": 600,
+      "supported": 216,
+      "contradicted": 122
+    },
+    "scifact_claims_test": {
+      "insufficient_evidence": 112,
+      "supported": 124,
+      "contradicted": 64
+    },
+    "climatefever_pairs": {
+      "insufficient_evidence": 4930,
+      "supported": 1943,
+      "contradicted": 802
+    },
+    "climatefever_claims": {
+      "supported": 654,
+      "contradicted": 253,
+      "insufficient_evidence": 474,
+      "conflicting": 154
+    },
+    "climatefever_corpus_documents": 1344
+  },
+  "climate_fever_revision": "a5484e35cfff91ad",
+  "sha256": {
+    "scifact_pairs_fit.jsonl": "de44c80883417c877b564b72ed9904b9e800f284394a823e24e6a8a66d5959e1",
+    "scifact_claims_fit.jsonl": "74d9b384ed71f24602a938e1ef5f82f2434fb9ba87f71ec84bf373b83efe6cd6",
+    "scifact_pairs_calib.jsonl": "faffacd4574b328613a6d32917aa8ffee23069a0ca080cd281bf71727a4cd07a",
+    "scifact_claims_calib.jsonl": "008ab58d861a66ef37f4d6b43bc11d3116fb8aae6729901c4a36791d13357908",
+    "scifact_pairs_test.jsonl": "998421ed02a8c4602c221bb41fb82bb39a312ab05a792664f6802bcc91bc6977",
+    "scifact_claims_test.jsonl": "0dadcfab726573efad0425db30bd7cf6cb84a9dc6a1a9a195ce92a75363481f2",
+    "scifact_corpus.jsonl": "1027d3bd7752da4dd7a4303b87ad0199f9bfb5c999661139fea66ef9b6cbee16",
+    "scifact_pairs_test_unrelated.jsonl": "152b20abd7f966617004de9fbbf631a52b0357ce3bba1d8b010a533604e95887",
+    "climatefever_pairs.jsonl": "7894cbba25d4db90fca6fb78366ef478c5e509ced75e51cda2a8387d8970d861",
+    "climatefever_claims.jsonl": "ff846260fe72689d7245b49cab3a6ee48cfa03d8e2ce9666d971c97ff961899c",
+    "climatefever_corpus.jsonl": "81449ffe0c863823563ddb6f63be0ae3a3a36b2b0963d42b59eab8bce8824c45"
+  }
+}

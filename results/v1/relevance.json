@@ -1,0 +1,169 @@
+{
+  "manifest": {
+    "commit": "0e846cc",
+    "time": "2026-12-12T16:55:34",
+    "machine": "arm64",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "torch": "2.15.0",
+    "device": "mps",
+    "dataset_sha256": {
+      "scifact_pairs_fit.jsonl": "de44c80883417c877b564b72ed9904b9e800f284394a823e24e6a8a66d5959e1",
+      "scifact_claims_fit.jsonl": "74d9b384ed71f24602a938e1ef5f82f2434fb9ba87f71ec84bf373b83efe6cd6",
+      "scifact_pairs_calib.jsonl": "faffacd4574b328613a6d32917aa8ffee23069a0ca080cd281bf71727a4cd07a",
+      "scifact_claims_calib.jsonl": "008ab58d861a66ef37f4d6b43bc11d3116fb8aae6729901c4a36791d13357908",
+      "scifact_pairs_test.jsonl": "998421ed02a8c4602c221bb41fb82bb39a312ab05a792664f6802bcc91bc6977",
+      "scifact_claims_test.jsonl": "0dadcfab726573efad0425db30bd7cf6cb84a9dc6a1a9a195ce92a75363481f2",
+      "scifact_corpus.jsonl": "1027d3bd7752da4dd7a4303b87ad0199f9bfb5c999661139fea66ef9b6cbee16",
+      "scifact_pairs_test_unrelated.jsonl": "152b20abd7f966617004de9fbbf631a52b0357ce3bba1d8b010a533604e95887",
+      "climatefever_pairs.jsonl": "7894cbba25d4db90fca6fb78366ef478c5e509ced75e51cda2a8387d8970d861",
+      "climatefever_claims.jsonl": "ff846260fe72689d7245b49cab3a6ee48cfa03d8e2ce9666d971c97ff961899c",
+      "climatefever_corpus.jsonl": "81449ffe0c863823563ddb6f63be0ae3a3a36b2b0963d42b59eab8bce8824c45"
+    },
+    "models": {
+      "msmarco-minilm": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+      "nli-generic": "6c749ce3425cd33b46d187e45b92bbf96ee12ec7",
+      "scifact-3class": "local-sha256:176162b55440e432"
+    }
+  },
+  "retrieval": {
+    "test_id": {
+      "claims_with_gold_documents": 188,
+      "recall@1": 0.7180851063829787,
+      "recall@3": 0.851063829787234,
+      "recall@5": 0.8829787234042553,
+      "recall@10": 0.9361702127659575,
+      "recall@20": 0.9574468085106383
+    },
+    "calib": {
+      "claims_with_gold_documents": 101,
+      "recall@1": 0.6831683168316832,
+      "recall@3": 0.801980198019802,
+      "recall@5": 0.8415841584158416,
+      "recall@10": 0.8811881188118812,
+      "recall@20": 0.9108910891089109
+    },
+    "test_ood": {
+      "claims_with_gold_documents": 1061,
+      "recall@1": 0.354382657869934,
+      "recall@3": 0.5475966069745523,
+      "recall@5": 0.6333647502356268,
+      "recall@10": 0.7455230914231856,
+      "recall@20": 0.8435438265786993
+    }
+  },
+  "pair_counts": {
+    "calib": {
+      "gold": 208,
+      "topical": 505,
+      "unrelated": 505
+    },
+    "test_id": {
+      "gold": 366,
+      "topical": 940,
+      "unrelated": 940
+    },
+    "test_ood": {
+      "gold": 2745,
+      "topical": 4930,
+      "unrelated": 4605
+    }
+  },
+  "gates": {
+    "lexical": {
+      "threshold": 0.0,
+      "calib": {
+        "gold_recall": 1.0,
+        "topical_accept": 1.0,
+        "unrelated_accept": 1.0,
+        "auc_gold_vs_topical": 0.6958492003046458,
+        "auc_gold_vs_unrelated": 0.8509329779131759
+      },
+      "test_id": {
+        "gold_recall": 1.0,
+        "topical_accept": 1.0,
+        "unrelated_accept": 1.0,
+        "auc_gold_vs_topical": 0.7033978607138704,
+        "auc_gold_vs_unrelated": 0.8278223462388095
+      },
+      "test_ood": {
+        "gold_recall": 1.0,
+        "topical_accept": 1.0,
+        "unrelated_accept": 1.0,
+        "auc_gold_vs_topical": 0.5973940448612081,
+        "auc_gold_vs_unrelated": 0.8855636840450212
+      }
+    },
+    "msmarco": {
+      "threshold": -8.112985610961914,
+      "calib": {
+        "gold_recall": 0.9038461538461539,
+        "topical_accept": 0.5128712871287129,
+        "unrelated_accept": 0.039603960396039604,
+        "auc_gold_vs_topical": 0.8449638233054074,
+        "auc_gold_vs_unrelated": 0.9593107387661843
+      },
+      "test_id": {
+        "gold_recall": 0.8825136612021858,
+        "topical_accept": 0.5063829787234042,
+        "unrelated_accept": 0.052127659574468084,
+        "auc_gold_vs_topical": 0.8357661899779095,
+        "auc_gold_vs_unrelated": 0.9610597604929659
+      },
+      "test_ood": {
+        "gold_recall": 0.9526411657559198,
+        "topical_accept": 0.8630831643002028,
+        "unrelated_accept": 0.23517915309446255,
+        "auc_gold_vs_topical": 0.6862300993508389,
+        "auc_gold_vs_unrelated": 0.9608391132628864
+      }
+    },
+    "nli:nli-generic": {
+      "threshold": 0.001120307041963975,
+      "calib": {
+        "gold_recall": 0.9038461538461539,
+        "topical_accept": 0.803960396039604,
+        "unrelated_accept": 0.8594059405940594,
+        "auc_gold_vs_topical": 0.6183073115003808,
+        "auc_gold_vs_unrelated": 0.5506664127951256
+      },
+      "test_id": {
+        "gold_recall": 0.8770491803278688,
+        "topical_accept": 0.7574468085106383,
+        "unrelated_accept": 0.8308510638297872,
+        "auc_gold_vs_topical": 0.6767614230903384,
+        "auc_gold_vs_unrelated": 0.6178642018369958
+      },
+      "test_ood": {
+        "gold_recall": 0.6703096539162113,
+        "topical_accept": 0.691683569979716,
+        "unrelated_accept": 0.6178067318132465,
+        "auc_gold_vs_topical": 0.5038487088824601,
+        "auc_gold_vs_unrelated": 0.5514316623453164
+      }
+    },
+    "nli:scifact-3class": {
+      "threshold": 0.06390950968412779,
+      "calib": {
+        "gold_recall": 0.9038461538461539,
+        "topical_accept": 0.35445544554455444,
+        "unrelated_accept": 0.2,
+        "auc_gold_vs_topical": 0.8941831683168316,
+        "auc_gold_vs_unrelated": 0.9413937547600914
+      },
+      "test_id": {
+        "gold_recall": 0.9207650273224044,
+        "topical_accept": 0.37340425531914895,
+        "unrelated_accept": 0.1946808510638298,
+        "auc_gold_vs_topical": 0.892762469480293,
+        "auc_gold_vs_unrelated": 0.940852807813045
+      },
+      "test_ood": {
+        "gold_recall": 0.5340619307832423,
+        "topical_accept": 0.37829614604462475,
+        "unrelated_accept": 0.13919652551574377,
+        "auc_gold_vs_topical": 0.6116790624295695,
+        "auc_gold_vs_unrelated": 0.7628829042637981
+      }
+    }
+  }
+}

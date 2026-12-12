@@ -1,0 +1,22 @@
+{
+  "version": "policy-v1.0+msmarco_scifact3",
+  "extraction": "sentences",
+  "retrieval": {
+    "top_documents": 5
+  },
+  "relevance": {
+    "method": "model",
+    "model": "msmarco-minilm",
+    "threshold": -8.112985610961914,
+    "max_sentences_per_document": 3
+  },
+  "verification": {
+    "model": "scifact-3class",
+    "temperature": 1.6217303391957487
+  },
+  "decision": {
+    "support_threshold": 0.87,
+    "contradiction_threshold": 0.89
+  },
+  "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+}

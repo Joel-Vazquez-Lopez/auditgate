@@ -1,0 +1,22 @@
+{
+  "version": "policy-v1.0+nli_scifact3",
+  "extraction": "sentences",
+  "retrieval": {
+    "top_documents": 5
+  },
+  "relevance": {
+    "method": "model",
+    "model": "scifact-3class",
+    "threshold": 0.06390950968412779,
+    "max_sentences_per_document": 3
+  },
+  "verification": {
+    "model": "scifact-3class",
+    "temperature": 1.6217303391957487
+  },
+  "decision": {
+    "support_threshold": 0.87,
+    "contradiction_threshold": 0.93
+  },
+  "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+}

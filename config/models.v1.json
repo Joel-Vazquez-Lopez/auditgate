@@ -1,0 +1,20 @@
+{
+  "version": "models-v1.0",
+  "defaults": {
+    "verifier": "scifact-pipeline",
+    "relevance": "msmarco-minilm",
+    "extractor": "t5-claims",
+    "verifiability": "verifiability-distilbert"
+  },
+  "models": {
+    "nli-generic": { "kind": "nli", "source": "cross-encoder/nli-deberta-v3-base", "revision": "6c749ce3425cd33b46d187e45b92bbf96ee12ec7" },
+    "nli-fact": { "kind": "nli", "source": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli", "revision": "6f5cf0a2b59cabb106aca4c287eed12e357e90eb" },
+    "scifact-3class": { "kind": "nli", "source": "./models/scifact-3class", "trained_by": "eval/train_verifier.py --recipe 3class" },
+    "scifact-2class": { "kind": "nli", "source": "./models/scifact-2class", "trained_by": "eval/train_verifier.py --recipe 2class" },
+    "scifact-pipeline": { "kind": "nli", "source": "./models/scifact-pipeline", "trained_by": "eval/train_verifier.py --recipe pipeline" },
+    "scifact-pipeline-fact": { "kind": "nli", "source": "./models/scifact-pipeline-fact", "trained_by": "eval/train_verifier.py --recipe pipeline --base nli-fact" },
+    "msmarco-minilm": { "kind": "cross_encoder", "source": "cross-encoder/ms-marco-MiniLM-L-6-v2", "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a" },
+    "t5-claims": { "kind": "seq2seq", "source": "Babelscape/t5-base-summarization-claim-extractor", "revision": "94775fb1c8dc2c3ef1bfec413f9f961e6ba5a1c8" },
+    "verifiability-distilbert": { "kind": "classifier", "source": "./verifiability/models/distilbert/best", "trained_by": "verifiability/train_distilbert.py" }
+  }
+}

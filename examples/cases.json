@@ -1,0 +1,5 @@
+[
+  {"name": "supported", "text": "Uppsala University is the oldest university in Sweden.", "expected": "ALLOW"},
+  {"name": "contradicted", "text": "At sea level, pure water boils at 50 degrees Celsius.", "expected": "BLOCK"},
+  {"name": "insufficient_evidence", "text": "The Great Wall of China is visible from the Moon with the naked eye.", "expected": "REVIEW"}
+]

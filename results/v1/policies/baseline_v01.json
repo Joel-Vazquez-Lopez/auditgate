@@ -1,0 +1,22 @@
+{
+  "version": "policy-v1.0+baseline_v01",
+  "extraction": "sentences",
+  "retrieval": {
+    "top_documents": 3
+  },
+  "relevance": {
+    "method": "lexical",
+    "model": "msmarco-minilm",
+    "threshold": 0.5,
+    "max_sentences_per_document": 1
+  },
+  "verification": {
+    "model": "nli-generic",
+    "temperature": 1.0
+  },
+  "decision": {
+    "support_threshold": 0.9,
+    "contradiction_threshold": 0.9
+  },
+  "notes": "Fixed V0.1 thresholds."
+}

@@ -1,0 +1,53 @@
+# Runs on every push and pull request. No models are downloaded: Rust tests use the deterministic
+# stub model client; tests that need the live model service are #[ignore]d and run locally with
+# `cargo test -- --ignored`.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Formatting
+        run: cargo fmt --check
+      - name: Build
+        run: cargo build --locked --release
+      - name: Unit and HTTP API integration tests (stub models)
+        run: cargo test --locked
+      - name: CLI smoke tests
+        run: |
+          ./target/release/auditgate audit --stub-models "Uppsala University is the oldest university in Sweden." | grep -q '"decision"'
+          # An unreachable model service must fail with a clear error code, not a panic.
+          out=$(./target/release/auditgate audit --model-service http://127.0.0.1:9 "Water boils at 100 degrees." 2>&1 || true)
+          echo "$out" | grep -Eq "model_service_unavailable|extraction_failed"
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Syntax and registry checks
+        run: |
+          python -m py_compile model_service/app.py eval/*.py scripts/check_v0_1.py
+          python - <<'PY'
+          import json
+          reg = json.load(open("config/models.v1.json"))
+          for name, m in reg["models"].items():
+              assert m["source"].startswith("./") or len(m.get("revision", "")) == 40, f"{name}: unpinned Hub model"
+          for key, name in reg["defaults"].items():
+              assert name in reg["models"], f"default {key} -> unknown model {name}"
+          print("registry ok")
+          PY

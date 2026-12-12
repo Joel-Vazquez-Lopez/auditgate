@@ -1,0 +1,98 @@
+[
+  {
+    "case": {
+      "name": "supported",
+      "text": "Uppsala University is the oldest university in Sweden.",
+      "expected": "ALLOW"
+    },
+    "seconds": 3.84,
+    "result": {
+      "decision": "ALLOW",
+      "reason": "All verifiable claims are supported by the retrieved evidence.",
+      "claims": [
+        {
+          "claim": "Uppsala University is the oldest university in Sweden.",
+          "source_id": 0,
+          "source_text": "Uppsala University is the oldest university in Sweden.",
+          "page": null,
+          "paragraph": 0,
+          "section": null,
+          "decision": "ALLOW",
+          "reason": "Retrieved evidence strongly supports the claim.",
+          "evidence": [
+            {
+              "source_url": "uppsala-university",
+              "source_title": "Uppsala University",
+              "text": "Founded in 1477, Uppsala University is the oldest university in Sweden.",
+              "relevance_score": 10.198417944437905,
+              "verification_label": "supported",
+              "verification_confidence": 0.9947474598884584
+            }
+          ],
+          "tacer_trace": []
+        }
+      ]
+    }
+  },
+  {
+    "case": {
+      "name": "contradicted",
+      "text": "At sea level, pure water boils at 50 degrees Celsius.",
+      "expected": "BLOCK"
+    },
+    "seconds": 2.37,
+    "result": {
+      "decision": "BLOCK",
+      "reason": "At least one verifiable claim is contradicted by the retrieved evidence.",
+      "claims": [
+        {
+          "claim": "At sea level, pure water boils at 50 degrees Celsius.",
+          "source_id": 0,
+          "source_text": "At sea level, pure water boils at 50 degrees Celsius.",
+          "page": null,
+          "paragraph": 0,
+          "section": null,
+          "decision": "BLOCK",
+          "reason": "Retrieved evidence strongly contradicts the claim.",
+          "evidence": [
+            {
+              "source_url": "boiling-point-of-water",
+              "source_title": "Boiling point of water",
+              "text": "At standard sea-level atmospheric pressure, pure water boils at 100 degrees Celsius.",
+              "relevance_score": 8.98274601260543,
+              "verification_label": "contradicted",
+              "verification_confidence": 0.9997356534004213
+            }
+          ],
+          "tacer_trace": []
+        }
+      ]
+    }
+  },
+  {
+    "case": {
+      "name": "insufficient_evidence",
+      "text": "The Great Wall of China is visible from the Moon with the naked eye.",
+      "expected": "REVIEW"
+    },
+    "seconds": 0.77,
+    "result": {
+      "decision": "REVIEW",
+      "reason": "At least one verifiable claim requires further review.",
+      "claims": [
+        {
+          "claim": "The Great Wall of China is visible from the Moon with the naked eye.",
+          "source_id": 0,
+          "source_text": "The Great Wall of China is visible from the Moon with the naked eye.",
+          "page": null,
+          "paragraph": 0,
+          "section": null,
+          "decision": "REVIEW",
+          "reason": "No relevant evidence was found in the corpus (no passage covers at least 50% of the claim's content words).",
+          "evidence": [],
+          "tacer_trace": []
+        }
+      ]
+    }
+  }
+]

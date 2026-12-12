@@ -1,0 +1,22 @@
+{
+  "version": "policy-v2.0+v2_msmarco_fact",
+  "extraction": "sentences",
+  "retrieval": {
+    "top_documents": 5
+  },
+  "relevance": {
+    "method": "model",
+    "model": "msmarco-minilm",
+    "threshold": -8.112985610961914,
+    "max_sentences_per_document": 3
+  },
+  "verification": {
+    "model": "scifact-pipeline-fact",
+    "temperature": 1.6120759780580438
+  },
+  "decision": {
+    "support_threshold": 0.57,
+    "contradiction_threshold": 0.52
+  },
+  "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5% and at most 4 insufficient-evidence claims blocked."
+}

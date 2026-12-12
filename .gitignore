@@ -47,3 +47,9 @@ target
 
 /target
 models/
+
+# v1: generated caches and local audit records
+results/v1/cache/
+audit/
+results/v1/*.log
+results/v1/policies/*.draft.json

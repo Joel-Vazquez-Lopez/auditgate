@@ -1,0 +1,2305 @@
+{
+  "runs": {
+    "baseline_v01": {
+      "policy": {
+        "version": "policy-v1.0+baseline_v01",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 3
+        },
+        "relevance": {
+          "method": "lexical",
+          "model": "msmarco-minilm",
+          "threshold": 0.5,
+          "max_sentences_per_document": 1
+        },
+        "verification": {
+          "model": "nli-generic",
+          "temperature": 1.0
+        },
+        "decision": {
+          "support_threshold": 0.9,
+          "contradiction_threshold": 0.9
+        },
+        "notes": "Fixed V0.1 thresholds."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.49696969696969695,
+        "false_allow_rate": 0.01818181818181818,
+        "false_block_rate": 0.024242424242424242,
+        "false_allow_given_not_supported": 0.03296703296703297,
+        "false_block_given_not_contradicted": 0.028985507246376812,
+        "insufficient_blocked": 0.015625,
+        "review_rate": 0.8303030303030303,
+        "coverage": 0.1696969696969697,
+        "risk_on_committed": 0.25,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 1,
+            "REVIEW": 18,
+            "BLOCK": 8
+          },
+          "insufficient_evidence": {
+            "ALLOW": 2,
+            "REVIEW": 61,
+            "BLOCK": 1
+          },
+          "supported": {
+            "ALLOW": 13,
+            "REVIEW": 58,
+            "BLOCK": 3
+          }
+        }
+      },
+      "test_id": {
+        "n": 300,
+        "decision_accuracy": 0.46,
+        "false_allow_rate": 0.013333333333333334,
+        "false_block_rate": 0.05,
+        "false_allow_given_not_supported": 0.022727272727272728,
+        "false_block_given_not_contradicted": 0.0635593220338983,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.82,
+        "coverage": 0.18,
+        "risk_on_committed": 0.35185185185185186,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 2,
+            "REVIEW": 47,
+            "BLOCK": 15
+          },
+          "insufficient_evidence": {
+            "ALLOW": 2,
+            "REVIEW": 103,
+            "BLOCK": 7
+          },
+          "supported": {
+            "ALLOW": 20,
+            "REVIEW": 96,
+            "BLOCK": 8
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 26.0,
+          "p95": 75.10000000000002,
+          "mean": 47.63666666666666
+        },
+        "distractors_only": {
+          "n": 188,
+          "ALLOW": 0.02127659574468085,
+          "REVIEW": 0.9521276595744681,
+          "BLOCK": 0.026595744680851064
+        },
+        "service_memory": {
+          "peak_rss_bytes": 624312320,
+          "mps_driver_bytes": 1101709312
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.19666666666666666,
+            "risk": 0.3559322033898305,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.056666666666666664
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.19666666666666666,
+            "risk": 0.3559322033898305,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.056666666666666664
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.19666666666666666,
+            "risk": 0.3559322033898305,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.056666666666666664
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.19666666666666666,
+            "risk": 0.3559322033898305,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.056666666666666664
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.18666666666666668,
+            "risk": 0.35714285714285715,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.18666666666666668,
+            "risk": 0.35714285714285715,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.18666666666666668,
+            "risk": 0.35714285714285715,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.19,
+            "risk": 0.3508771929824561,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.18,
+            "risk": 0.35185185185185186,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.18,
+            "risk": 0.35185185185185186,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.18,
+            "risk": 0.35185185185185186,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.18,
+            "risk": 0.35185185185185186,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.05
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.17333333333333334,
+            "risk": 0.3269230769230769,
+            "false_allow": 0.006666666666666667,
+            "false_block": 0.05
+          }
+        ]
+      },
+      "test_ood": {
+        "n": 1535,
+        "decision_accuracy": 0.44234527687296415,
+        "false_allow_rate": 0.006514657980456026,
+        "false_block_rate": 0.028013029315960912,
+        "false_allow_given_not_supported": 0.011350737797956867,
+        "false_block_given_not_contradicted": 0.033541341653666144,
+        "insufficient_blocked": 0.03375527426160337,
+        "review_rate": 0.9153094462540716,
+        "coverage": 0.08469055374592833,
+        "risk_on_committed": 0.4076923076923077,
+        "by_gold": {
+          "conflicting": {
+            "ALLOW": 3,
+            "REVIEW": 145,
+            "BLOCK": 6
+          },
+          "contradicted": {
+            "ALLOW": 6,
+            "REVIEW": 204,
+            "BLOCK": 43
+          },
+          "insufficient_evidence": {
+            "ALLOW": 1,
+            "REVIEW": 457,
+            "BLOCK": 16
+          },
+          "supported": {
+            "ALLOW": 34,
+            "REVIEW": 599,
+            "BLOCK": 21
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 5.0,
+          "p95": 52.0,
+          "mean": 12.714657980456026
+        },
+        "distractors_only": {
+          "n": 1061,
+          "ALLOW": 0.017907634307257305,
+          "REVIEW": 0.9293119698397738,
+          "BLOCK": 0.0527803958529689
+        },
+        "service_memory": {
+          "peak_rss_bytes": 663453696,
+          "mps_driver_bytes": 1101709312
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.09315960912052117,
+            "risk": 0.42657342657342656,
+            "false_allow": 0.0071661237785016286,
+            "false_block": 0.03257328990228013
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.09250814332247558,
+            "risk": 0.4225352112676056,
+            "false_allow": 0.0071661237785016286,
+            "false_block": 0.031921824104234525
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.09250814332247558,
+            "risk": 0.4225352112676056,
+            "false_allow": 0.0071661237785016286,
+            "false_block": 0.031921824104234525
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.09185667752442997,
+            "risk": 0.41843971631205673,
+            "false_allow": 0.0071661237785016286,
+            "false_block": 0.031270358306188926
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.09185667752442997,
+            "risk": 0.41843971631205673,
+            "false_allow": 0.0071661237785016286,
+            "false_block": 0.031270358306188926
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.09120521172638436,
+            "risk": 0.4142857142857143,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.031270358306188926
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.09120521172638436,
+            "risk": 0.4142857142857143,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.031270358306188926
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.09120521172638436,
+            "risk": 0.4142857142857143,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.031270358306188926
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.09120521172638436,
+            "risk": 0.4142857142857143,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.031270358306188926
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.09055374592833876,
+            "risk": 0.4172661870503597,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.031270358306188926
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.08990228013029317,
+            "risk": 0.41304347826086957,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.03061889250814332
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.08925081433224756,
+            "risk": 0.40875912408759124,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.02996742671009772
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.08925081433224756,
+            "risk": 0.40875912408759124,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.02996742671009772
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.08925081433224756,
+            "risk": 0.40875912408759124,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.02996742671009772
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.08925081433224756,
+            "risk": 0.40875912408759124,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.02996742671009772
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.08729641693811074,
+            "risk": 0.41044776119402987,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.029315960912052116
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.08664495114006515,
+            "risk": 0.40601503759398494,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.028664495114006514
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.08599348534201955,
+            "risk": 0.4015151515151515,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.028013029315960912
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.08599348534201955,
+            "risk": 0.4015151515151515,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.028013029315960912
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.08469055374592833,
+            "risk": 0.4076923076923077,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.028013029315960912
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.08403908794788274,
+            "risk": 0.4108527131782946,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.028013029315960912
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.08403908794788274,
+            "risk": 0.4108527131782946,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.028013029315960912
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.08403908794788274,
+            "risk": 0.4186046511627907,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.028664495114006514
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.08013029315960912,
+            "risk": 0.3983739837398374,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.025407166123778503
+          }
+        ]
+      }
+    },
+    "lexical_scifact3": {
+      "policy": {
+        "version": "policy-v1.0+lexical_scifact3",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "lexical",
+          "model": "msmarco-minilm",
+          "threshold": 0.0,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-3class",
+          "temperature": 1.6217303391957487
+        },
+        "decision": {
+          "support_threshold": 0.87,
+          "contradiction_threshold": 0.88
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.5696969696969697,
+        "false_allow_rate": 0.048484848484848485,
+        "false_block_rate": 0.04242424242424243,
+        "false_allow_given_not_supported": 0.08791208791208792,
+        "false_block_given_not_contradicted": 0.050724637681159424,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.6666666666666666,
+        "coverage": 0.3333333333333333,
+        "risk_on_committed": 0.2727272727272727,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 2,
+            "REVIEW": 12,
+            "BLOCK": 13
+          },
+          "insufficient_evidence": {
+            "ALLOW": 6,
+            "REVIEW": 54,
+            "BLOCK": 4
+          },
+          "supported": {
+            "ALLOW": 27,
+            "REVIEW": 44,
+            "BLOCK": 3
+          }
+        }
+      },
+      "test_id": {
+        "n": 300,
+        "decision_accuracy": 0.5466666666666666,
+        "false_allow_rate": 0.03,
+        "false_block_rate": 0.04666666666666667,
+        "false_allow_given_not_supported": 0.05113636363636364,
+        "false_block_given_not_contradicted": 0.059322033898305086,
+        "insufficient_blocked": 0.07142857142857142,
+        "review_rate": 0.7,
+        "coverage": 0.3,
+        "risk_on_committed": 0.25555555555555554,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 2,
+            "REVIEW": 38,
+            "BLOCK": 24
+          },
+          "insufficient_evidence": {
+            "ALLOW": 7,
+            "REVIEW": 97,
+            "BLOCK": 8
+          },
+          "supported": {
+            "ALLOW": 43,
+            "REVIEW": 75,
+            "BLOCK": 6
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 254.5,
+          "p95": 478.05,
+          "mean": 290.9633333333333
+        },
+        "distractors_only": {
+          "n": 188,
+          "ALLOW": 0.0797872340425532,
+          "REVIEW": 0.8670212765957447,
+          "BLOCK": 0.05319148936170213
+        },
+        "service_memory": {
+          "peak_rss_bytes": 1298235392,
+          "mps_driver_bytes": 1082802176
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.6066666666666667,
+            "risk": 0.4065934065934066,
+            "false_allow": 0.09666666666666666,
+            "false_block": 0.15
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.6033333333333334,
+            "risk": 0.40331491712707185,
+            "false_allow": 0.09666666666666666,
+            "false_block": 0.14666666666666667
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.6033333333333334,
+            "risk": 0.4088397790055249,
+            "false_allow": 0.09666666666666666,
+            "false_block": 0.15
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.5933333333333334,
+            "risk": 0.398876404494382,
+            "false_allow": 0.09333333333333334,
+            "false_block": 0.14333333333333334
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.59,
+            "risk": 0.4067796610169492,
+            "false_allow": 0.09666666666666666,
+            "false_block": 0.14333333333333334
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.5766666666666667,
+            "risk": 0.4046242774566474,
+            "false_allow": 0.08666666666666667,
+            "false_block": 0.14666666666666667
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.58,
+            "risk": 0.39655172413793105,
+            "false_allow": 0.08,
+            "false_block": 0.15
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.5633333333333334,
+            "risk": 0.40236686390532544,
+            "false_allow": 0.07666666666666666,
+            "false_block": 0.15
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.5566666666666666,
+            "risk": 0.40119760479041916,
+            "false_allow": 0.07666666666666666,
+            "false_block": 0.14666666666666667
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.54,
+            "risk": 0.3888888888888889,
+            "false_allow": 0.07333333333333333,
+            "false_block": 0.13666666666666666
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.5466666666666666,
+            "risk": 0.3902439024390244,
+            "false_allow": 0.07666666666666666,
+            "false_block": 0.13666666666666666
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.5366666666666666,
+            "risk": 0.391304347826087,
+            "false_allow": 0.07333333333333333,
+            "false_block": 0.13666666666666666
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.54,
+            "risk": 0.3888888888888889,
+            "false_allow": 0.07333333333333333,
+            "false_block": 0.13666666666666666
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.53,
+            "risk": 0.389937106918239,
+            "false_allow": 0.07,
+            "false_block": 0.13666666666666666
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.5133333333333333,
+            "risk": 0.38311688311688313,
+            "false_allow": 0.06666666666666667,
+            "false_block": 0.13
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.5066666666666667,
+            "risk": 0.3684210526315789,
+            "false_allow": 0.06666666666666667,
+            "false_block": 0.12
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.45666666666666667,
+            "risk": 0.35036496350364965,
+            "false_allow": 0.05333333333333334,
+            "false_block": 0.10666666666666667
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.3566666666666667,
+            "risk": 0.29906542056074764,
+            "false_allow": 0.03333333333333333,
+            "false_block": 0.07333333333333333
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.2833333333333333,
+            "risk": 0.25882352941176473,
+            "false_allow": 0.02666666666666667,
+            "false_block": 0.04666666666666667
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.20666666666666667,
+            "risk": 0.24193548387096775,
+            "false_allow": 0.013333333333333334,
+            "false_block": 0.03666666666666667
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.13,
+            "risk": 0.07692307692307693,
+            "false_allow": 0.0033333333333333335,
+            "false_block": 0.006666666666666667
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.06666666666666667,
+            "risk": 0.05,
+            "false_allow": 0.0,
+            "false_block": 0.0033333333333333335
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.01,
+            "risk": 0.3333333333333333,
+            "false_allow": 0.0,
+            "false_block": 0.0033333333333333335
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          }
+        ]
+      },
+      "test_ood": {
+        "n": 1535,
+        "decision_accuracy": 0.450814332247557,
+        "false_allow_rate": 0.028013029315960912,
+        "false_block_rate": 0.08664495114006515,
+        "false_allow_given_not_supported": 0.04880817253121453,
+        "false_block_given_not_contradicted": 0.10374414976599064,
+        "insufficient_blocked": 0.11392405063291139,
+        "review_rate": 0.7693811074918567,
+        "coverage": 0.23061889250814332,
+        "risk_on_committed": 0.4971751412429379,
+        "by_gold": {
+          "conflicting": {
+            "ALLOW": 10,
+            "REVIEW": 113,
+            "BLOCK": 31
+          },
+          "contradicted": {
+            "ALLOW": 14,
+            "REVIEW": 165,
+            "BLOCK": 74
+          },
+          "insufficient_evidence": {
+            "ALLOW": 19,
+            "REVIEW": 401,
+            "BLOCK": 54
+          },
+          "supported": {
+            "ALLOW": 104,
+            "REVIEW": 502,
+            "BLOCK": 48
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 283.0,
+          "p95": 523.5999999999999,
+          "mean": 304.3641693811075
+        },
+        "distractors_only": {
+          "n": 1061,
+          "ALLOW": 0.06220546654099906,
+          "REVIEW": 0.8105560791705938,
+          "BLOCK": 0.12723845428840716
+        },
+        "service_memory": {
+          "peak_rss_bytes": 1298235392,
+          "mps_driver_bytes": 1099579392
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.5146579804560261,
+            "risk": 0.5708860759493671,
+            "false_allow": 0.08729641693811074,
+            "false_block": 0.206514657980456
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.5127035830618892,
+            "risk": 0.565438373570521,
+            "false_allow": 0.08403908794788274,
+            "false_block": 0.20586319218241042
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.5094462540716612,
+            "risk": 0.5613810741687979,
+            "false_allow": 0.08403908794788274,
+            "false_block": 0.20195439739413681
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.5003257328990228,
+            "risk": 0.5625,
+            "false_allow": 0.08208469055374593,
+            "false_block": 0.1993485342019544
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.5035830618892508,
+            "risk": 0.5614489003880984,
+            "false_allow": 0.08338762214983714,
+            "false_block": 0.1993485342019544
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.5003257328990228,
+            "risk": 0.5638020833333334,
+            "false_allow": 0.08403908794788274,
+            "false_block": 0.19804560260586318
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.49120521172638437,
+            "risk": 0.5636604774535809,
+            "false_allow": 0.08338762214983714,
+            "false_block": 0.19348534201954398
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.48338762214983716,
+            "risk": 0.5592991913746631,
+            "false_allow": 0.08143322475570032,
+            "false_block": 0.18892508143322476
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.4742671009771987,
+            "risk": 0.5576923076923077,
+            "false_allow": 0.08078175895765473,
+            "false_block": 0.18371335504885994
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.4631921824104234,
+            "risk": 0.5541490857946554,
+            "false_allow": 0.07687296416938111,
+            "false_block": 0.17980456026058633
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.450814332247557,
+            "risk": 0.546242774566474,
+            "false_allow": 0.07296416938110749,
+            "false_block": 0.1732899022801303
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.4469055374592834,
+            "risk": 0.5481049562682215,
+            "false_allow": 0.0755700325732899,
+            "false_block": 0.16938110749185667
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.4325732899022801,
+            "risk": 0.5421686746987951,
+            "false_allow": 0.06970684039087947,
+            "false_block": 0.16482084690553747
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.41563517915309445,
+            "risk": 0.5360501567398119,
+            "false_allow": 0.06514657980456026,
+            "false_block": 0.15765472312703582
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.39283387622149835,
+            "risk": 0.5306799336650083,
+            "false_allow": 0.05993485342019544,
+            "false_block": 0.1485342019543974
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.36026058631921826,
+            "risk": 0.5280289330922242,
+            "false_allow": 0.050814332247557006,
+            "false_block": 0.13941368078175895
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.3231270358306189,
+            "risk": 0.5383064516129032,
+            "false_allow": 0.046905537459283386,
+            "false_block": 0.1270358306188925
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.2729641693811075,
+            "risk": 0.5202863961813843,
+            "false_allow": 0.03713355048859935,
+            "false_block": 0.10488599348534201
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.21954397394136807,
+            "risk": 0.5014836795252225,
+            "false_allow": 0.023452768729641693,
+            "false_block": 0.08664495114006515
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.1778501628664495,
+            "risk": 0.4835164835164835,
+            "false_allow": 0.016286644951140065,
+            "false_block": 0.06970684039087947
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.11986970684039087,
+            "risk": 0.4782608695652174,
+            "false_allow": 0.009120521172638436,
+            "false_block": 0.04820846905537459
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.07100977198697069,
+            "risk": 0.45871559633027525,
+            "false_allow": 0.005211726384364821,
+            "false_block": 0.02736156351791531
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.025407166123778503,
+            "risk": 0.48717948717948717,
+            "false_allow": 0.0013029315960912053,
+            "false_block": 0.011074918566775244
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.005863192182410423,
+            "risk": 0.4444444444444444,
+            "false_allow": 0.0,
+            "false_block": 0.0026058631921824105
+          }
+        ]
+      }
+    },
+    "msmarco_scifact3": {
+      "policy": {
+        "version": "policy-v1.0+msmarco_scifact3",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "msmarco-minilm",
+          "threshold": -8.112985610961914,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-3class",
+          "temperature": 1.6217303391957487
+        },
+        "decision": {
+          "support_threshold": 0.87,
+          "contradiction_threshold": 0.89
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.5515151515151515,
+        "false_allow_rate": 0.04242424242424243,
+        "false_block_rate": 0.048484848484848485,
+        "false_allow_given_not_supported": 0.07692307692307693,
+        "false_block_given_not_contradicted": 0.057971014492753624,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.6848484848484848,
+        "coverage": 0.3151515151515151,
+        "risk_on_committed": 0.28846153846153844,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 1,
+            "REVIEW": 14,
+            "BLOCK": 12
+          },
+          "insufficient_evidence": {
+            "ALLOW": 6,
+            "REVIEW": 54,
+            "BLOCK": 4
+          },
+          "supported": {
+            "ALLOW": 25,
+            "REVIEW": 45,
+            "BLOCK": 4
+          }
+        }
+      },
+      "test_id": {
+        "n": 300,
+        "decision_accuracy": 0.5566666666666666,
+        "false_allow_rate": 0.03,
+        "false_block_rate": 0.05,
+        "false_allow_given_not_supported": 0.05113636363636364,
+        "false_block_given_not_contradicted": 0.0635593220338983,
+        "insufficient_blocked": 0.07142857142857142,
+        "review_rate": 0.69,
+        "coverage": 0.31,
+        "risk_on_committed": 0.25806451612903225,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 3,
+            "REVIEW": 38,
+            "BLOCK": 23
+          },
+          "insufficient_evidence": {
+            "ALLOW": 6,
+            "REVIEW": 98,
+            "BLOCK": 8
+          },
+          "supported": {
+            "ALLOW": 46,
+            "REVIEW": 71,
+            "BLOCK": 7
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 349.5,
+          "p95": 733.2,
+          "mean": 411.4033333333333
+        },
+        "distractors_only": {
+          "n": 188,
+          "ALLOW": 0.09042553191489362,
+          "REVIEW": 0.824468085106383,
+          "BLOCK": 0.0851063829787234
+        },
+        "service_memory": {
+          "peak_rss_bytes": 1489010688,
+          "mps_driver_bytes": 2191212544
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.6233333333333333,
+            "risk": 0.39572192513368987,
+            "false_allow": 0.09666666666666666,
+            "false_block": 0.15
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.6066666666666667,
+            "risk": 0.3901098901098901,
+            "false_allow": 0.1,
+            "false_block": 0.13666666666666666
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.6066666666666667,
+            "risk": 0.38461538461538464,
+            "false_allow": 0.09333333333333334,
+            "false_block": 0.14
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.6066666666666667,
+            "risk": 0.37362637362637363,
+            "false_allow": 0.09333333333333334,
+            "false_block": 0.13333333333333333
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.6133333333333333,
+            "risk": 0.3695652173913043,
+            "false_allow": 0.09,
+            "false_block": 0.13666666666666666
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.6066666666666667,
+            "risk": 0.35714285714285715,
+            "false_allow": 0.08333333333333333,
+            "false_block": 0.13333333333333333
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.6233333333333333,
+            "risk": 0.3582887700534759,
+            "false_allow": 0.08,
+            "false_block": 0.14333333333333334
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.6166666666666667,
+            "risk": 0.3567567567567568,
+            "false_allow": 0.08,
+            "false_block": 0.14
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.6166666666666667,
+            "risk": 0.35135135135135137,
+            "false_allow": 0.08,
+            "false_block": 0.13666666666666666
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.6033333333333334,
+            "risk": 0.3370165745856354,
+            "false_allow": 0.07666666666666666,
+            "false_block": 0.12666666666666668
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.5766666666666667,
+            "risk": 0.3236994219653179,
+            "false_allow": 0.06333333333333334,
+            "false_block": 0.12333333333333334
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.5733333333333334,
+            "risk": 0.31976744186046513,
+            "false_allow": 0.06,
+            "false_block": 0.12333333333333334
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.5466666666666666,
+            "risk": 0.3048780487804878,
+            "false_allow": 0.056666666666666664,
+            "false_block": 0.11
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.5266666666666666,
+            "risk": 0.2974683544303797,
+            "false_allow": 0.05333333333333334,
+            "false_block": 0.10333333333333333
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.5,
+            "risk": 0.2866666666666667,
+            "false_allow": 0.043333333333333335,
+            "false_block": 0.1
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.48333333333333334,
+            "risk": 0.2827586206896552,
+            "false_allow": 0.03666666666666667,
+            "false_block": 0.1
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.45,
+            "risk": 0.28888888888888886,
+            "false_allow": 0.03666666666666667,
+            "false_block": 0.09333333333333334
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.38666666666666666,
+            "risk": 0.3103448275862069,
+            "false_allow": 0.03,
+            "false_block": 0.09
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.32,
+            "risk": 0.28125,
+            "false_allow": 0.02666666666666667,
+            "false_block": 0.06333333333333334
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.21,
+            "risk": 0.23809523809523808,
+            "false_allow": 0.016666666666666666,
+            "false_block": 0.03333333333333333
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.12666666666666668,
+            "risk": 0.13157894736842105,
+            "false_allow": 0.0033333333333333335,
+            "false_block": 0.013333333333333334
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.06,
+            "risk": 0.16666666666666666,
+            "false_allow": 0.0033333333333333335,
+            "false_block": 0.006666666666666667
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.0033333333333333335,
+            "risk": 0.0,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          }
+        ]
+      },
+      "test_ood": {
+        "n": 1535,
+        "decision_accuracy": 0.46188925081433224,
+        "false_allow_rate": 0.029315960912052116,
+        "false_block_rate": 0.08273615635179153,
+        "false_allow_given_not_supported": 0.0510783200908059,
+        "false_block_given_not_contradicted": 0.09906396255850235,
+        "insufficient_blocked": 0.10548523206751055,
+        "review_rate": 0.7648208469055374,
+        "coverage": 0.23517915309446255,
+        "risk_on_committed": 0.47645429362880887,
+        "by_gold": {
+          "conflicting": {
+            "ALLOW": 11,
+            "REVIEW": 115,
+            "BLOCK": 28
+          },
+          "contradicted": {
+            "ALLOW": 15,
+            "REVIEW": 161,
+            "BLOCK": 77
+          },
+          "insufficient_evidence": {
+            "ALLOW": 19,
+            "REVIEW": 405,
+            "BLOCK": 50
+          },
+          "supported": {
+            "ALLOW": 112,
+            "REVIEW": 493,
+            "BLOCK": 49
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 328.0,
+          "p95": 739.0,
+          "mean": 366.1355048859935
+        },
+        "distractors_only": {
+          "n": 1061,
+          "ALLOW": 0.06974552309142319,
+          "REVIEW": 0.8049010367577757,
+          "BLOCK": 0.12535344015080113
+        },
+        "service_memory": {
+          "peak_rss_bytes": 1489010688,
+          "mps_driver_bytes": 2199601152
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.5022801302931597,
+            "risk": 0.5706874189364461,
+            "false_allow": 0.09315960912052117,
+            "false_block": 0.19348534201954398
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.4970684039087948,
+            "risk": 0.5674967234600262,
+            "false_allow": 0.08990228013029317,
+            "false_block": 0.19218241042345277
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.495114006514658,
+            "risk": 0.5684210526315789,
+            "false_allow": 0.09120521172638436,
+            "false_block": 0.19022801302931597
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.48794788273615636,
+            "risk": 0.5660881174899867,
+            "false_allow": 0.08990228013029317,
+            "false_block": 0.18631921824104233
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.48534201954397393,
+            "risk": 0.5583892617449664,
+            "false_allow": 0.08859934853420195,
+            "false_block": 0.18241042345276873
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.48078175895765474,
+            "risk": 0.55420054200542,
+            "false_allow": 0.08664495114006515,
+            "false_block": 0.17980456026058633
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.4736156351791531,
+            "risk": 0.5529573590096286,
+            "false_allow": 0.08599348534201955,
+            "false_block": 0.1758957654723127
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.4586319218241042,
+            "risk": 0.546875,
+            "false_allow": 0.08078175895765473,
+            "false_block": 0.1700325732899023
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.45407166123778503,
+            "risk": 0.5408895265423243,
+            "false_allow": 0.07882736156351791,
+            "false_block": 0.16677524429967427
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.4501628664495114,
+            "risk": 0.5441389290882779,
+            "false_allow": 0.0755700325732899,
+            "false_block": 0.16938110749185667
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.44299674267100975,
+            "risk": 0.5397058823529411,
+            "false_allow": 0.06970684039087947,
+            "false_block": 0.16938110749185667
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.42996742671009774,
+            "risk": 0.5303030303030303,
+            "false_allow": 0.06579804560260587,
+            "false_block": 0.16221498371335505
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.4214983713355049,
+            "risk": 0.5224111282843895,
+            "false_allow": 0.06319218241042346,
+            "false_block": 0.15700325732899023
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.3980456026058632,
+            "risk": 0.5073649754500819,
+            "false_allow": 0.056026058631921824,
+            "false_block": 0.14592833876221498
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.3863192182410424,
+            "risk": 0.4974704890387858,
+            "false_allow": 0.05211726384364821,
+            "false_block": 0.14006514657980457
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.3550488599348534,
+            "risk": 0.4972477064220184,
+            "false_allow": 0.04625407166123779,
+            "false_block": 0.13029315960912052
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.3257328990228013,
+            "risk": 0.502,
+            "false_allow": 0.040390879478827364,
+            "false_block": 0.12312703583061889
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.27947882736156354,
+            "risk": 0.5104895104895105,
+            "false_allow": 0.03257328990228013,
+            "false_block": 0.11009771986970684
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.23517915309446255,
+            "risk": 0.4986149584487535,
+            "false_allow": 0.025407166123778503,
+            "false_block": 0.09185667752442997
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.19022801302931597,
+            "risk": 0.4691780821917808,
+            "false_allow": 0.016286644951140065,
+            "false_block": 0.07296416938110749
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.13680781758957655,
+            "risk": 0.4380952380952381,
+            "false_allow": 0.008469055374592834,
+            "false_block": 0.051465798045602605
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.07687296416938111,
+            "risk": 0.4322033898305085,
+            "false_allow": 0.004560260586319218,
+            "false_block": 0.028664495114006514
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.03061889250814332,
+            "risk": 0.46808510638297873,
+            "false_allow": 0.0013029315960912053,
+            "false_block": 0.013029315960912053
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.009120521172638436,
+            "risk": 0.2857142857142857,
+            "false_allow": 0.0,
+            "false_block": 0.0026058631921824105
+          }
+        ]
+      }
+    },
+    "nli_scifact3": {
+      "policy": {
+        "version": "policy-v1.0+nli_scifact3",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "scifact-3class",
+          "threshold": 0.06390950968412779,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-3class",
+          "temperature": 1.6217303391957487
+        },
+        "decision": {
+          "support_threshold": 0.87,
+          "contradiction_threshold": 0.93
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.5212121212121212,
+        "false_allow_rate": 0.048484848484848485,
+        "false_block_rate": 0.03636363636363636,
+        "false_allow_given_not_supported": 0.08791208791208792,
+        "false_block_given_not_contradicted": 0.043478260869565216,
+        "insufficient_blocked": 0.046875,
+        "review_rate": 0.7212121212121212,
+        "coverage": 0.2787878787878788,
+        "risk_on_committed": 0.30434782608695654,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 1,
+            "REVIEW": 18,
+            "BLOCK": 8
+          },
+          "insufficient_evidence": {
+            "ALLOW": 7,
+            "REVIEW": 54,
+            "BLOCK": 3
+          },
+          "supported": {
+            "ALLOW": 24,
+            "REVIEW": 47,
+            "BLOCK": 3
+          }
+        }
+      }
+    },
+    "msmarco_generic": {
+      "policy": {
+        "version": "policy-v1.0+msmarco_generic",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "msmarco-minilm",
+          "threshold": -8.112985610961914,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "nli-generic",
+          "temperature": 4.4220584770177185
+        },
+        "decision": {
+          "support_threshold": 0.51,
+          "contradiction_threshold": 0.8
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.5212121212121212,
+        "false_allow_rate": 0.024242424242424242,
+        "false_block_rate": 0.048484848484848485,
+        "false_allow_given_not_supported": 0.04395604395604396,
+        "false_block_given_not_contradicted": 0.057971014492753624,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.7575757575757576,
+        "coverage": 0.24242424242424243,
+        "risk_on_committed": 0.3,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 2,
+            "REVIEW": 19,
+            "BLOCK": 6
+          },
+          "insufficient_evidence": {
+            "ALLOW": 2,
+            "REVIEW": 58,
+            "BLOCK": 4
+          },
+          "supported": {
+            "ALLOW": 22,
+            "REVIEW": 48,
+            "BLOCK": 4
+          }
+        }
+      }
+    },
+    "msmarco_scifact2": {
+      "policy": {
+        "version": "policy-v1.0+msmarco_scifact2",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "msmarco-minilm",
+          "threshold": -8.112985610961914,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-2class",
+          "temperature": 0.9202667096462556
+        },
+        "decision": {
+          "support_threshold": 0.99,
+          "contradiction_threshold": 0.92
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.40606060606060607,
+        "false_allow_rate": 0.0,
+        "false_block_rate": 0.03636363636363636,
+        "false_allow_given_not_supported": 0.0,
+        "false_block_given_not_contradicted": 0.043478260869565216,
+        "insufficient_blocked": 0.046875,
+        "review_rate": 0.9272727272727272,
+        "coverage": 0.07272727272727272,
+        "risk_on_committed": 0.5,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 0,
+            "REVIEW": 21,
+            "BLOCK": 6
+          },
+          "insufficient_evidence": {
+            "ALLOW": 0,
+            "REVIEW": 61,
+            "BLOCK": 3
+          },
+          "supported": {
+            "ALLOW": 0,
+            "REVIEW": 71,
+            "BLOCK": 3
+          }
+        }
+      }
+    },
+    "v2_lexical_generic": {
+      "policy": {
+        "version": "policy-v2.0+v2_lexical_generic",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "lexical",
+          "model": "msmarco-minilm",
+          "threshold": 0.0,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-pipeline",
+          "temperature": 1.631554046449837
+        },
+        "decision": {
+          "support_threshold": 0.65,
+          "contradiction_threshold": 0.57
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5% and at most 4 insufficient-evidence claims blocked."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.6666666666666666,
+        "false_allow_rate": 0.04242424242424243,
+        "false_block_rate": 0.04242424242424243,
+        "false_allow_given_not_supported": 0.07692307692307693,
+        "false_block_given_not_contradicted": 0.050724637681159424,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.5818181818181818,
+        "coverage": 0.41818181818181815,
+        "risk_on_committed": 0.2028985507246377,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 2,
+            "REVIEW": 11,
+            "BLOCK": 14
+          },
+          "insufficient_evidence": {
+            "ALLOW": 5,
+            "REVIEW": 55,
+            "BLOCK": 4
+          },
+          "supported": {
+            "ALLOW": 41,
+            "REVIEW": 30,
+            "BLOCK": 3
+          }
+        }
+      }
+    },
+    "v2_msmarco_generic": {
+      "policy": {
+        "version": "policy-v2.0+v2_msmarco_generic",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "msmarco-minilm",
+          "threshold": -8.112985610961914,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-pipeline",
+          "temperature": 1.631554046449837
+        },
+        "decision": {
+          "support_threshold": 0.69,
+          "contradiction_threshold": 0.6
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5% and at most 4 insufficient-evidence claims blocked."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.6909090909090909,
+        "false_allow_rate": 0.048484848484848485,
+        "false_block_rate": 0.048484848484848485,
+        "false_allow_given_not_supported": 0.08791208791208792,
+        "false_block_given_not_contradicted": 0.057971014492753624,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.5393939393939394,
+        "coverage": 0.46060606060606063,
+        "risk_on_committed": 0.21052631578947367,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 2,
+            "REVIEW": 10,
+            "BLOCK": 15
+          },
+          "insufficient_evidence": {
+            "ALLOW": 6,
+            "REVIEW": 54,
+            "BLOCK": 4
+          },
+          "supported": {
+            "ALLOW": 45,
+            "REVIEW": 25,
+            "BLOCK": 4
+          }
+        }
+      },
+      "test_id": {
+        "n": 300,
+        "decision_accuracy": 0.7,
+        "false_allow_rate": 0.043333333333333335,
+        "false_block_rate": 0.05333333333333334,
+        "false_allow_given_not_supported": 0.07386363636363637,
+        "false_block_given_not_contradicted": 0.06779661016949153,
+        "insufficient_blocked": 0.10714285714285714,
+        "review_rate": 0.5066666666666667,
+        "coverage": 0.49333333333333335,
+        "risk_on_committed": 0.19594594594594594,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 4,
+            "REVIEW": 21,
+            "BLOCK": 39
+          },
+          "insufficient_evidence": {
+            "ALLOW": 9,
+            "REVIEW": 91,
+            "BLOCK": 12
+          },
+          "supported": {
+            "ALLOW": 80,
+            "REVIEW": 40,
+            "BLOCK": 4
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 325.0,
+          "p95": 615.1500000000001,
+          "mean": 366.48
+        },
+        "distractors_only": {
+          "n": 188,
+          "ALLOW": 0.14361702127659576,
+          "REVIEW": 0.7340425531914894,
+          "BLOCK": 0.12234042553191489
+        },
+        "service_memory": {
+          "peak_rss_bytes": 1771929600,
+          "mps_driver_bytes": 2191212544
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.5566666666666666,
+            "risk": 0.23353293413173654,
+            "false_allow": 0.07666666666666666,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.5566666666666666,
+            "risk": 0.23353293413173654,
+            "false_allow": 0.07666666666666666,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.5566666666666666,
+            "risk": 0.2275449101796407,
+            "false_allow": 0.07333333333333333,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.5566666666666666,
+            "risk": 0.2275449101796407,
+            "false_allow": 0.07333333333333333,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.5333333333333333,
+            "risk": 0.2125,
+            "false_allow": 0.06,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.5266666666666666,
+            "risk": 0.20253164556962025,
+            "false_allow": 0.056666666666666664,
+            "false_block": 0.05
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.5133333333333333,
+            "risk": 0.2077922077922078,
+            "false_allow": 0.056666666666666664,
+            "false_block": 0.05
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.49666666666666665,
+            "risk": 0.19463087248322147,
+            "false_allow": 0.05,
+            "false_block": 0.04666666666666667
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.47333333333333333,
+            "risk": 0.18309859154929578,
+            "false_allow": 0.05,
+            "false_block": 0.03666666666666667
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.4533333333333333,
+            "risk": 0.16911764705882354,
+            "false_allow": 0.04,
+            "false_block": 0.03666666666666667
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.43666666666666665,
+            "risk": 0.16793893129770993,
+            "false_allow": 0.03666666666666667,
+            "false_block": 0.03666666666666667
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.4166666666666667,
+            "risk": 0.176,
+            "false_allow": 0.03666666666666667,
+            "false_block": 0.03666666666666667
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.39666666666666667,
+            "risk": 0.16806722689075632,
+            "false_allow": 0.03,
+            "false_block": 0.03666666666666667
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.3566666666666667,
+            "risk": 0.14953271028037382,
+            "false_allow": 0.02,
+            "false_block": 0.03333333333333333
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.29,
+            "risk": 0.11494252873563218,
+            "false_allow": 0.01,
+            "false_block": 0.023333333333333334
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.26,
+            "risk": 0.08974358974358974,
+            "false_allow": 0.0,
+            "false_block": 0.023333333333333334
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.22333333333333333,
+            "risk": 0.05970149253731343,
+            "false_allow": 0.0,
+            "false_block": 0.013333333333333334
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.18333333333333332,
+            "risk": 0.03636363636363636,
+            "false_allow": 0.0,
+            "false_block": 0.006666666666666667
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.13666666666666666,
+            "risk": 0.024390243902439025,
+            "false_allow": 0.0,
+            "false_block": 0.0033333333333333335
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.08666666666666667,
+            "risk": 0.038461538461538464,
+            "false_allow": 0.0,
+            "false_block": 0.0033333333333333335
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.043333333333333335,
+            "risk": 0.0,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.006666666666666667,
+            "risk": 0.0,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          }
+        ]
+      },
+      "test_ood": {
+        "n": 1535,
+        "decision_accuracy": 0.4827361563517915,
+        "false_allow_rate": 0.04560260586319218,
+        "false_block_rate": 0.08208469055374593,
+        "false_allow_given_not_supported": 0.07945516458569807,
+        "false_block_given_not_contradicted": 0.09828393135725429,
+        "insufficient_blocked": 0.10759493670886076,
+        "review_rate": 0.7172638436482085,
+        "coverage": 0.28273615635179156,
+        "risk_on_committed": 0.45161290322580644,
+        "by_gold": {
+          "conflicting": {
+            "ALLOW": 18,
+            "REVIEW": 109,
+            "BLOCK": 27
+          },
+          "contradicted": {
+            "ALLOW": 23,
+            "REVIEW": 148,
+            "BLOCK": 82
+          },
+          "insufficient_evidence": {
+            "ALLOW": 29,
+            "REVIEW": 394,
+            "BLOCK": 51
+          },
+          "supported": {
+            "ALLOW": 156,
+            "REVIEW": 450,
+            "BLOCK": 48
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 346.0,
+          "p95": 817.0,
+          "mean": 389.2306188925081
+        },
+        "distractors_only": {
+          "n": 1061,
+          "ALLOW": 0.117813383600377,
+          "REVIEW": 0.7417530631479736,
+          "BLOCK": 0.14043355325164938
+        },
+        "service_memory": {
+          "peak_rss_bytes": 1771929600,
+          "mps_driver_bytes": 2199601152
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.3309446254071661,
+            "risk": 0.4645669291338583,
+            "false_allow": 0.06514657980456026,
+            "false_block": 0.08859934853420195
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.3289902280130293,
+            "risk": 0.4613861386138614,
+            "false_allow": 0.06579804560260587,
+            "false_block": 0.08599348534201955
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.3237785016286645,
+            "risk": 0.4507042253521127,
+            "false_allow": 0.06254071661237785,
+            "false_block": 0.08338762214983714
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.31530944625407165,
+            "risk": 0.45041322314049587,
+            "false_allow": 0.05993485342019544,
+            "false_block": 0.08208469055374593
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.304885993485342,
+            "risk": 0.4551282051282051,
+            "false_allow": 0.05732899022801303,
+            "false_block": 0.08143322475570032
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.2990228013029316,
+            "risk": 0.45098039215686275,
+            "false_allow": 0.05537459283387622,
+            "false_block": 0.07947882736156352
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.29185667752442995,
+            "risk": 0.45089285714285715,
+            "false_allow": 0.05472312703583062,
+            "false_block": 0.07687296416938111
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.28599348534201957,
+            "risk": 0.44646924829157175,
+            "false_allow": 0.05211726384364821,
+            "false_block": 0.0755700325732899
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.2781758957654723,
+            "risk": 0.4379391100702576,
+            "false_allow": 0.050814332247557006,
+            "false_block": 0.07100977198697069
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.26579804560260584,
+            "risk": 0.4362745098039216,
+            "false_allow": 0.046905537459283386,
+            "false_block": 0.06905537459283388
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.25928338762214986,
+            "risk": 0.44472361809045224,
+            "false_allow": 0.04364820846905537,
+            "false_block": 0.07166123778501629
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.23908794788273616,
+            "risk": 0.43869209809264303,
+            "false_allow": 0.04104234527687296,
+            "false_block": 0.06384364820846905
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.21889250814332248,
+            "risk": 0.4375,
+            "false_allow": 0.036482084690553744,
+            "false_block": 0.05928338762214984
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.2006514657980456,
+            "risk": 0.4318181818181818,
+            "false_allow": 0.029315960912052116,
+            "false_block": 0.05732899022801303
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.18306188925081432,
+            "risk": 0.43416370106761565,
+            "false_allow": 0.024755700325732898,
+            "false_block": 0.05472312703583062
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.16156351791530946,
+            "risk": 0.4435483870967742,
+            "false_allow": 0.02214983713355049,
+            "false_block": 0.049511400651465795
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.14006514657980457,
+            "risk": 0.4232558139534884,
+            "false_allow": 0.016286644951140065,
+            "false_block": 0.04299674267100977
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.11400651465798045,
+            "risk": 0.41714285714285715,
+            "false_allow": 0.013029315960912053,
+            "false_block": 0.03452768729641694
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.08664495114006515,
+            "risk": 0.38345864661654133,
+            "false_allow": 0.009771986970684038,
+            "false_block": 0.023452768729641693
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.06319218241042346,
+            "risk": 0.38144329896907214,
+            "false_allow": 0.006514657980456026,
+            "false_block": 0.01758957654723127
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.033876221498371335,
+            "risk": 0.38461538461538464,
+            "false_allow": 0.003257328990228013,
+            "false_block": 0.009771986970684038
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.01498371335504886,
+            "risk": 0.30434782608695654,
+            "false_allow": 0.0,
+            "false_block": 0.004560260586319218
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.004560260586319218,
+            "risk": 0.42857142857142855,
+            "false_allow": 0.0,
+            "false_block": 0.001954397394136808
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.0006514657980456026,
+            "risk": 0.0,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          }
+        ]
+      }
+    },
+    "v2_lexical_fact": {
+      "policy": {
+        "version": "policy-v2.0+v2_lexical_fact",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "lexical",
+          "model": "msmarco-minilm",
+          "threshold": 0.0,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-pipeline-fact",
+          "temperature": 1.6120759780580438
+        },
+        "decision": {
+          "support_threshold": 0.51,
+          "contradiction_threshold": 0.52
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5% and at most 4 insufficient-evidence claims blocked."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.6787878787878788,
+        "false_allow_rate": 0.03636363636363636,
+        "false_block_rate": 0.03636363636363636,
+        "false_allow_given_not_supported": 0.06593406593406594,
+        "false_block_given_not_contradicted": 0.043478260869565216,
+        "insufficient_blocked": 0.046875,
+        "review_rate": 0.6,
+        "coverage": 0.4,
+        "risk_on_committed": 0.18181818181818182,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 3,
+            "REVIEW": 10,
+            "BLOCK": 14
+          },
+          "insufficient_evidence": {
+            "ALLOW": 3,
+            "REVIEW": 58,
+            "BLOCK": 3
+          },
+          "supported": {
+            "ALLOW": 40,
+            "REVIEW": 31,
+            "BLOCK": 3
+          }
+        }
+      }
+    },
+    "v2_msmarco_fact": {
+      "policy": {
+        "version": "policy-v2.0+v2_msmarco_fact",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "msmarco-minilm",
+          "threshold": -8.112985610961914,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-pipeline-fact",
+          "temperature": 1.6120759780580438
+        },
+        "decision": {
+          "support_threshold": 0.57,
+          "contradiction_threshold": 0.52
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5% and at most 4 insufficient-evidence claims blocked."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.6787878787878788,
+        "false_allow_rate": 0.048484848484848485,
+        "false_block_rate": 0.03636363636363636,
+        "false_allow_given_not_supported": 0.08791208791208792,
+        "false_block_given_not_contradicted": 0.043478260869565216,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.5696969696969697,
+        "coverage": 0.4303030303030303,
+        "risk_on_committed": 0.19718309859154928,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 3,
+            "REVIEW": 9,
+            "BLOCK": 15
+          },
+          "insufficient_evidence": {
+            "ALLOW": 5,
+            "REVIEW": 55,
+            "BLOCK": 4
+          },
+          "supported": {
+            "ALLOW": 42,
+            "REVIEW": 30,
+            "BLOCK": 2
+          }
+        }
+      }
+    }
+  },
+  "manifest": {
+    "commit": "27d2d4a",
+    "time": "2026-12-12T19:27:54",
+    "machine": "arm64",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "torch": "2.15.0",
+    "device": "mps",
+    "dataset_sha256": {
+      "scifact_pairs_fit.jsonl": "de44c80883417c877b564b72ed9904b9e800f284394a823e24e6a8a66d5959e1",
+      "scifact_claims_fit.jsonl": "74d9b384ed71f24602a938e1ef5f82f2434fb9ba87f71ec84bf373b83efe6cd6",
+      "scifact_pairs_calib.jsonl": "faffacd4574b328613a6d32917aa8ffee23069a0ca080cd281bf71727a4cd07a",
+      "scifact_claims_calib.jsonl": "008ab58d861a66ef37f4d6b43bc11d3116fb8aae6729901c4a36791d13357908",
+      "scifact_pairs_test.jsonl": "998421ed02a8c4602c221bb41fb82bb39a312ab05a792664f6802bcc91bc6977",
+      "scifact_claims_test.jsonl": "0dadcfab726573efad0425db30bd7cf6cb84a9dc6a1a9a195ce92a75363481f2",
+      "scifact_corpus.jsonl": "1027d3bd7752da4dd7a4303b87ad0199f9bfb5c999661139fea66ef9b6cbee16",
+      "scifact_pairs_test_unrelated.jsonl": "152b20abd7f966617004de9fbbf631a52b0357ce3bba1d8b010a533604e95887",
+      "climatefever_pairs.jsonl": "7894cbba25d4db90fca6fb78366ef478c5e509ced75e51cda2a8387d8970d861",
+      "climatefever_claims.jsonl": "ff846260fe72689d7245b49cab3a6ee48cfa03d8e2ce9666d971c97ff961899c",
+      "climatefever_corpus.jsonl": "81449ffe0c863823563ddb6f63be0ae3a3a36b2b0963d42b59eab8bce8824c45"
+    }
+  }
+}
