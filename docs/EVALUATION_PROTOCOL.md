@@ -98,3 +98,20 @@ no metric was derived from them). These make ambiguous points explicit:
   difference of 3 of 165 claims). Its relevance threshold is 0, because keeping 90% of gold sentences with word
   overlap leaves no usable cut-off: it ranks sentences (top 3 per document) but rejects nothing.
 - Frozen policies: `results/v1/policies/`.
+
+### Version 2 (written 2026-12-12, before any version 2 model was trained)
+
+Held-out results of version 1 were already known, so **version 2 is a second look at the test sets**, and its
+held-out numbers are weaker evidence than version 1's. To limit this, everything below is fixed in advance.
+
+- Change: the verifier is trained on `fit` with run-time-like premises added (`eval/premises.py`): the top 3 sentences
+  of BM25 results, including topical documents labelled `insufficient_evidence`.
+- Candidates, and no others: verifier base {`nli-generic`, `nli-fact`} × relevance {`lexical`, `msmarco`}.
+  Early stopping and the temperature use `calib` pipeline pairs.
+- `nli-fact` was pre-trained on FEVER (Wikipedia claims). Climate-FEVER also uses Wikipedia evidence, so
+  `test-ood` is less out-of-domain for it.
+- Selection on `calib`: the version 1 rule, plus a guard: the share of `insufficient_evidence` claims that are blocked
+  must not exceed version 1's (4 of 64).
+- Version 2 is adopted only if the winner's review rate on `calib` is below version 1's (0.667). Otherwise version 1
+  stays and the attempt is reported.
+- Only the winner is run on the held-out sets, once.
