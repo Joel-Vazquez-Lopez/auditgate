@@ -1,0 +1,349 @@
+{
+  "runs": {
+    "baseline_v01": {
+      "policy": {
+        "version": "policy-v1.0+baseline_v01",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 3
+        },
+        "relevance": {
+          "method": "lexical",
+          "model": "msmarco-minilm",
+          "threshold": 0.5,
+          "max_sentences_per_document": 1
+        },
+        "verification": {
+          "model": "nli-generic",
+          "temperature": 1.0
+        },
+        "decision": {
+          "support_threshold": 0.9,
+          "contradiction_threshold": 0.9
+        },
+        "notes": "Fixed V0.1 thresholds."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.49696969696969695,
+        "false_allow_rate": 0.01818181818181818,
+        "false_block_rate": 0.024242424242424242,
+        "false_allow_given_not_supported": 0.03296703296703297,
+        "false_block_given_not_contradicted": 0.028985507246376812,
+        "insufficient_blocked": 0.015625,
+        "review_rate": 0.8303030303030303,
+        "coverage": 0.1696969696969697,
+        "risk_on_committed": 0.25,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 1,
+            "REVIEW": 18,
+            "BLOCK": 8
+          },
+          "insufficient_evidence": {
+            "ALLOW": 2,
+            "REVIEW": 61,
+            "BLOCK": 1
+          },
+          "supported": {
+            "ALLOW": 13,
+            "REVIEW": 58,
+            "BLOCK": 3
+          }
+        }
+      }
+    },
+    "lexical_scifact3": {
+      "policy": {
+        "version": "policy-v1.0+lexical_scifact3",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "lexical",
+          "model": "msmarco-minilm",
+          "threshold": 0.0,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-3class",
+          "temperature": 1.6217303391957487
+        },
+        "decision": {
+          "support_threshold": 0.87,
+          "contradiction_threshold": 0.88
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.5696969696969697,
+        "false_allow_rate": 0.048484848484848485,
+        "false_block_rate": 0.04242424242424243,
+        "false_allow_given_not_supported": 0.08791208791208792,
+        "false_block_given_not_contradicted": 0.050724637681159424,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.6666666666666666,
+        "coverage": 0.3333333333333333,
+        "risk_on_committed": 0.2727272727272727,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 2,
+            "REVIEW": 12,
+            "BLOCK": 13
+          },
+          "insufficient_evidence": {
+            "ALLOW": 6,
+            "REVIEW": 54,
+            "BLOCK": 4
+          },
+          "supported": {
+            "ALLOW": 27,
+            "REVIEW": 44,
+            "BLOCK": 3
+          }
+        }
+      }
+    },
+    "msmarco_scifact3": {
+      "policy": {
+        "version": "policy-v1.0+msmarco_scifact3",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "msmarco-minilm",
+          "threshold": -8.112985610961914,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-3class",
+          "temperature": 1.6217303391957487
+        },
+        "decision": {
+          "support_threshold": 0.87,
+          "contradiction_threshold": 0.89
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.5515151515151515,
+        "false_allow_rate": 0.04242424242424243,
+        "false_block_rate": 0.048484848484848485,
+        "false_allow_given_not_supported": 0.07692307692307693,
+        "false_block_given_not_contradicted": 0.057971014492753624,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.6848484848484848,
+        "coverage": 0.3151515151515151,
+        "risk_on_committed": 0.28846153846153844,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 1,
+            "REVIEW": 14,
+            "BLOCK": 12
+          },
+          "insufficient_evidence": {
+            "ALLOW": 6,
+            "REVIEW": 54,
+            "BLOCK": 4
+          },
+          "supported": {
+            "ALLOW": 25,
+            "REVIEW": 45,
+            "BLOCK": 4
+          }
+        }
+      }
+    },
+    "nli_scifact3": {
+      "policy": {
+        "version": "policy-v1.0+nli_scifact3",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "scifact-3class",
+          "threshold": 0.06390950968412779,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-3class",
+          "temperature": 1.6217303391957487
+        },
+        "decision": {
+          "support_threshold": 0.87,
+          "contradiction_threshold": 0.93
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.5212121212121212,
+        "false_allow_rate": 0.048484848484848485,
+        "false_block_rate": 0.03636363636363636,
+        "false_allow_given_not_supported": 0.08791208791208792,
+        "false_block_given_not_contradicted": 0.043478260869565216,
+        "insufficient_blocked": 0.046875,
+        "review_rate": 0.7212121212121212,
+        "coverage": 0.2787878787878788,
+        "risk_on_committed": 0.30434782608695654,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 1,
+            "REVIEW": 18,
+            "BLOCK": 8
+          },
+          "insufficient_evidence": {
+            "ALLOW": 7,
+            "REVIEW": 54,
+            "BLOCK": 3
+          },
+          "supported": {
+            "ALLOW": 24,
+            "REVIEW": 47,
+            "BLOCK": 3
+          }
+        }
+      }
+    },
+    "msmarco_generic": {
+      "policy": {
+        "version": "policy-v1.0+msmarco_generic",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "msmarco-minilm",
+          "threshold": -8.112985610961914,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "nli-generic",
+          "temperature": 4.4220584770177185
+        },
+        "decision": {
+          "support_threshold": 0.51,
+          "contradiction_threshold": 0.8
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.5212121212121212,
+        "false_allow_rate": 0.024242424242424242,
+        "false_block_rate": 0.048484848484848485,
+        "false_allow_given_not_supported": 0.04395604395604396,
+        "false_block_given_not_contradicted": 0.057971014492753624,
+        "insufficient_blocked": 0.0625,
+        "review_rate": 0.7575757575757576,
+        "coverage": 0.24242424242424243,
+        "risk_on_committed": 0.3,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 2,
+            "REVIEW": 19,
+            "BLOCK": 6
+          },
+          "insufficient_evidence": {
+            "ALLOW": 2,
+            "REVIEW": 58,
+            "BLOCK": 4
+          },
+          "supported": {
+            "ALLOW": 22,
+            "REVIEW": 48,
+            "BLOCK": 4
+          }
+        }
+      }
+    },
+    "msmarco_scifact2": {
+      "policy": {
+        "version": "policy-v1.0+msmarco_scifact2",
+        "extraction": "sentences",
+        "retrieval": {
+          "top_documents": 5
+        },
+        "relevance": {
+          "method": "model",
+          "model": "msmarco-minilm",
+          "threshold": -8.112985610961914,
+          "max_sentences_per_document": 3
+        },
+        "verification": {
+          "model": "scifact-2class",
+          "temperature": 0.9202667096462556
+        },
+        "decision": {
+          "support_threshold": 0.99,
+          "contradiction_threshold": 0.92
+        },
+        "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
+      },
+      "target_met_on_calib": true,
+      "calib": {
+        "n": 165,
+        "decision_accuracy": 0.40606060606060607,
+        "false_allow_rate": 0.0,
+        "false_block_rate": 0.03636363636363636,
+        "false_allow_given_not_supported": 0.0,
+        "false_block_given_not_contradicted": 0.043478260869565216,
+        "insufficient_blocked": 0.046875,
+        "review_rate": 0.9272727272727272,
+        "coverage": 0.07272727272727272,
+        "risk_on_committed": 0.5,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 0,
+            "REVIEW": 21,
+            "BLOCK": 6
+          },
+          "insufficient_evidence": {
+            "ALLOW": 0,
+            "REVIEW": 61,
+            "BLOCK": 3
+          },
+          "supported": {
+            "ALLOW": 0,
+            "REVIEW": 71,
+            "BLOCK": 3
+          }
+        }
+      }
+    }
+  },
+  "manifest": {
+    "commit": "0e846cc",
+    "time": "2026-12-12T17:19:06",
+    "machine": "arm64",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "torch": "2.15.0",
+    "device": "mps",
+    "dataset_sha256": {
+      "scifact_pairs_fit.jsonl": "de44c80883417c877b564b72ed9904b9e800f284394a823e24e6a8a66d5959e1",
+      "scifact_claims_fit.jsonl": "74d9b384ed71f24602a938e1ef5f82f2434fb9ba87f71ec84bf373b83efe6cd6",
+      "scifact_pairs_calib.jsonl": "faffacd4574b328613a6d32917aa8ffee23069a0ca080cd281bf71727a4cd07a",
+      "scifact_claims_calib.jsonl": "008ab58d861a66ef37f4d6b43bc11d3116fb8aae6729901c4a36791d13357908",
+      "scifact_pairs_test.jsonl": "998421ed02a8c4602c221bb41fb82bb39a312ab05a792664f6802bcc91bc6977",
+      "scifact_claims_test.jsonl": "0dadcfab726573efad0425db30bd7cf6cb84a9dc6a1a9a195ce92a75363481f2",
+      "scifact_corpus.jsonl": "1027d3bd7752da4dd7a4303b87ad0199f9bfb5c999661139fea66ef9b6cbee16",
+      "scifact_pairs_test_unrelated.jsonl": "152b20abd7f966617004de9fbbf631a52b0357ce3bba1d8b010a533604e95887",
+      "climatefever_pairs.jsonl": "7894cbba25d4db90fca6fb78366ef478c5e509ced75e51cda2a8387d8970d861",
+      "climatefever_claims.jsonl": "ff846260fe72689d7245b49cab3a6ee48cfa03d8e2ce9666d971c97ff961899c",
+      "climatefever_corpus.jsonl": "81449ffe0c863823563ddb6f63be0ae3a3a36b2b0963d42b59eab8bce8824c45"
+    }
+  }
+}

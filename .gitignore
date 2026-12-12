@@ -52,3 +52,4 @@ models/
 results/v1/cache/
 audit/
 results/v1/*.log
+results/v1/policies/*.draft.json

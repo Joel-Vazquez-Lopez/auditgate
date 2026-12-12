@@ -90,3 +90,11 @@ no metric was derived from them). These make ambiguous points explicit:
 - All frozen policies are committed before the first end-to-end held-out run.
 - `calib` also selected the verifier checkpoint (early stopping) and the temperature, so `calib` figures are
   optimistic and are never reported as performance.
+
+2026-12-12, after the `calib` runs and before any end-to-end held-out run. Pair-level held-out results
+(`verification.md`, `relevance.md`) were already known but play no part in the selection:
+
+- **Primary configuration: `lexical_scifact3`** (review rate 0.667 on `calib`; `msmarco_scifact3` 0.685, a
+  difference of 3 of 165 claims). Its relevance threshold is 0, because keeping 90% of gold sentences with word
+  overlap leaves no usable cut-off: it ranks sentences (top 3 per document) but rejects nothing.
+- Frozen policies: `results/v1/policies/`.
