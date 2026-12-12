@@ -115,3 +115,5 @@ held-out numbers are weaker evidence than version 1's. To limit this, everything
 - Version 2 is adopted only if the winner's review rate on `calib` is below version 1's (0.667). Otherwise version 1
   stays and the attempt is reported.
 - Only the winner is run on the held-out sets, once.
+- Clarified before any version 2 `calib` run: the guard is applied while choosing thresholds (pairs that break it are
+  not eligible), and the relevance thresholds are version 1's, unchanged.

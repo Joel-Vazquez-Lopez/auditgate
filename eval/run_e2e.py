@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import CACHE, RESULTS, manifest, model_revision
+from common import CACHE, CLASSES, RESULTS, fit_temperature, load, manifest, model_revision, verifier_logits
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "target/release/auditgate"
@@ -36,22 +36,38 @@ rel = json.load(open(RESULTS / "relevance.json"))["gates"]
 ver = json.load(open(RESULTS / "verification.json"))["results"]
 
 
+# Version 2 candidates (docs/EVALUATION_PROTOCOL.md): verifier base x relevance, and the extra selection guard.
+V2 = {"v2_lexical_generic": ("lexical", "scifact-pipeline"), "v2_msmarco_generic": ("msmarco", "scifact-pipeline"),
+      "v2_lexical_fact": ("lexical", "scifact-pipeline-fact"), "v2_msmarco_fact": ("msmarco", "scifact-pipeline-fact")}
+V2_MAX_INSUFFICIENT_BLOCKED = 4
+
+
+def pipeline_temperature(verifier):
+    """Temperature fitted on the `calib` pipeline pairs (logits are cached, so it is stable between runs)."""
+    pairs = load("scifact_pipeline_pairs_calib")
+    return fit_temperature(verifier_logits(verifier, pairs), np.array([CLASSES.index(p["label"]) for p in pairs]))
+
+
 def config(name):
     """Configuration -> policy dict (decision thresholds filled in by selection unless fixed)."""
     gate = {"lexical": ("lexical", "msmarco-minilm", rel["lexical"]["threshold"]),
             "msmarco": ("model", "msmarco-minilm", rel["msmarco"]["threshold"]),
             "nli": ("model", "scifact-3class", rel["nli:scifact-3class"]["threshold"])}
-    c = {
-        "baseline_v01": dict(gate=("lexical", "msmarco-minilm", 0.5), verifier="nli-generic", T=1.0, docs=3, sents=1, fixed=(0.9, 0.9)),
-        "lexical_scifact3": dict(gate=gate["lexical"], verifier="scifact-3class", T=ver["scifact-3class"]["temperature"]),
-        "msmarco_scifact3": dict(gate=gate["msmarco"], verifier="scifact-3class", T=ver["scifact-3class"]["temperature"]),
-        "nli_scifact3": dict(gate=gate["nli"], verifier="scifact-3class", T=ver["scifact-3class"]["temperature"]),
-        "msmarco_generic": dict(gate=gate["msmarco"], verifier="nli-generic", T=ver["nli-generic"]["temperature"]),
-        "msmarco_scifact2": dict(gate=gate["msmarco"], verifier="scifact-2class", T=ver["scifact-2class"]["temperature"]),
-    }[name]
+    if name in V2:
+        relevance, verifier = V2[name]
+        c = dict(gate=gate[relevance], verifier=verifier, T=pipeline_temperature(verifier))
+    else:
+        c = {
+            "baseline_v01": dict(gate=("lexical", "msmarco-minilm", 0.5), verifier="nli-generic", T=1.0, docs=3, sents=1, fixed=(0.9, 0.9)),
+            "lexical_scifact3": dict(gate=gate["lexical"], verifier="scifact-3class", T=ver["scifact-3class"]["temperature"]),
+            "msmarco_scifact3": dict(gate=gate["msmarco"], verifier="scifact-3class", T=ver["scifact-3class"]["temperature"]),
+            "nli_scifact3": dict(gate=gate["nli"], verifier="scifact-3class", T=ver["scifact-3class"]["temperature"]),
+            "msmarco_generic": dict(gate=gate["msmarco"], verifier="nli-generic", T=ver["nli-generic"]["temperature"]),
+            "msmarco_scifact2": dict(gate=gate["msmarco"], verifier="scifact-2class", T=ver["scifact-2class"]["temperature"]),
+        }[name]
     method, model, threshold = c["gate"]
     return {
-        "version": f"policy-v1.0+{name}",
+        "version": f"policy-v{2 if name in V2 else 1}.0+{name}",
         "extraction": "sentences",
         "retrieval": {"top_documents": c.get("docs", 5)},
         "relevance": {"method": method, "model": model, "threshold": threshold, "max_sentences_per_document": c.get("sents", 3)},
@@ -135,14 +151,15 @@ def score(decisions, gold):
     return out
 
 
-def select(rows, policy):
+def select(rows, policy, max_insufficient_blocked=None):
     gold = [r["gold"] for r in rows]
     best = None
     grid = np.round(np.arange(0.51, 0.995, 0.01), 2)
     for s in grid:
         for c in grid:
             m = score([mirror(r, policy, s, c) for r in rows], gold)
-            if m["false_allow_rate"] <= 0.05 and m["false_block_rate"] <= 0.05:
+            guard = max_insufficient_blocked is None or m["by_gold"]["insufficient_evidence"]["BLOCK"] <= max_insufficient_blocked
+            if m["false_allow_rate"] <= 0.05 and m["false_block_rate"] <= 0.05 and guard:
                 key = (m["review_rate"], -s - c)
                 if best is None or key < best[0]:
                     best = (key, float(s), float(c), m)
@@ -178,10 +195,11 @@ for name in args.configs:
     if fixed:
         met = True
     else:
-        s, c, met = select(calib_rows, policy)
+        s, c, met = select(calib_rows, policy, V2_MAX_INSUFFICIENT_BLOCKED if name in V2 else None)
         policy["decision"] = {"support_threshold": s, "contradiction_threshold": c}
     policy["notes"] = ("Fixed V0.1 thresholds." if fixed else
                        f"Thresholds selected on SciFact calib ({len(calib_rows)} claims): min review rate s.t. false-allow <= 5% and false-block <= 5%"
+                       + (f" and at most {V2_MAX_INSUFFICIENT_BLOCKED} insufficient-evidence claims blocked" if name in V2 else "")
                        + ("" if met else " (target not reachable: most conservative thresholds used)") + ".")
     frozen = POLICIES / f"{name}.json"
     frozen.write_text(json.dumps(policy, indent=2) + "\n")
