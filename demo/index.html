@@ -102,11 +102,16 @@ const STATUS = { supported: "supported by the evidence", contradicted: "contradi
   insufficient_evidence: "the evidence doesn’t settle it", non_verifiable: "not a factual claim" };
 const LABEL = { supported: "Supports the claim", contradicted: "Contradicts the claim", insufficient_evidence: "Doesn’t settle the claim" };
 const pct = p => Math.floor(p * 100) + "%";
-const EXAMPLES = [
+const GENERAL = [
   ["A claim the documents support", "Uppsala University is the oldest university in Sweden."],
   ["A claim they contradict", "At sea level, pure water boils at 50 degrees Celsius."],
   ["A claim they don’t cover", "The Great Wall of China is visible from the Moon with the naked eye."],
-  ["All three in one text", "Uppsala University is the oldest university in Sweden. At sea level, pure water boils at 50 degrees Celsius. The Great Wall of China is visible from the Moon with the naked eye."],
+];
+// For the SciFact collection of biomedical abstracts; taken from the calibration data, never from the test data.
+const SCIENCE = [
+  ["A claim the documents support", "Human embryonic stem cells give rise to cell types from all three embryonic germ layers."],
+  ["A claim they contradict", "Cognitive behavioral therapy is an ineffective treatment for insomnia."],
+  ["A claim they don’t cover", "The Great Wall of China is visible from the Moon with the naked eye."],
 ];
 let policy = null;
 
@@ -199,17 +204,27 @@ $("file").addEventListener("change", async () => {
   } catch (e) { $("note").textContent = e.message; }
   $("go").disabled = false; $("file").value = "";
 });
-$("examples").append(...EXAMPLES.map(([name, text]) => {
-  const b = el("button", "", name); b.type = "button";
-  b.addEventListener("click", () => { if (!$("go").disabled) { $("text").value = text; document.querySelector("[name=source][value=corpus]").checked = true; check(); } });
-  return el("li", "", b);
-}));
+function showExamples(list) {
+  $("examples").replaceChildren(...[...list, ["All three in one text", list.map(([, text]) => text).join(" ")]].map(([name, text]) => {
+    const b = el("button", "", name); b.type = "button";
+    b.addEventListener("click", () => {
+      if ($("go").disabled) return;
+      $("text").value = text;
+      document.querySelector("[name=source][value=corpus]").checked = true;
+      check();
+    });
+    return el("li", "", b);
+  }));
+}
 call("/v1/policy").then(p => {
   policy = p;
   $("stub").hidden = !p.version.includes("+stub-models");
 }).catch(e => { $("note").textContent = e.message; });
 call("/v1/corpus").then(c => {
   $("corpus").textContent = `${c.documents.toLocaleString("en")} documents (${c.name}).`;
+  // Examples only make sense for the two collections they were written for, recognised by size.
+  if (c.documents === 4) showExamples(GENERAL);
+  if (c.documents === 5183) showExamples(SCIENCE);
   $("web").disabled = !c.web_search;
   if (c.web_search) $("webnote").textContent = "Any topic, up to 10 claims. Each claim is sent to Tavily, a search service, so leave out private information.";
 }).catch(() => {});

@@ -1,9 +1,22 @@
 {
-  "version": "policy-v1.0-draft",
-  "extraction": "model",
-  "retrieval": { "top_documents": 5 },
-  "relevance": { "method": "model", "model": "msmarco-minilm", "threshold": 0.0, "max_sentences_per_document": 3 },
-  "verification": { "model": "scifact-3class", "temperature": 1.0 },
-  "decision": { "support_threshold": 0.9, "contradiction_threshold": 0.9 },
-  "notes": "Draft: thresholds and temperature are replaced by values selected on the calibration split (eval/select_policy.py)."
+  "version": "policy-v1.0+lexical_scifact3",
+  "extraction": "sentences",
+  "retrieval": {
+    "top_documents": 5
+  },
+  "relevance": {
+    "method": "lexical",
+    "model": "msmarco-minilm",
+    "threshold": 0.0,
+    "max_sentences_per_document": 3
+  },
+  "verification": {
+    "model": "scifact-3class",
+    "temperature": 1.6217303391957487
+  },
+  "decision": {
+    "support_threshold": 0.87,
+    "contradiction_threshold": 0.88
+  },
+  "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5%."
 }

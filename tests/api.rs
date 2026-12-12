@@ -52,7 +52,7 @@ fn start_env(privacy: &str, extra: &[&str], env: &[(&str, &str)]) -> Server {
             "--corpus",
             "examples/corpus.jsonl",
             "--policy",
-            "config/policy.v1.json",
+            "config/policy.v2.json",
         ])
         .args(["--audit-log", log.to_str().unwrap(), "--privacy", privacy])
         .args(extra)

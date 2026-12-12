@@ -4,7 +4,7 @@ Status: **implemented and tested** (`tests/api.rs` drives every endpoint below t
 
 ```sh
 .venv/bin/uvicorn model_service.app:app --host 127.0.0.1 --port 8001 &   # models (local, no paid APIs)
-cargo run --release -- serve --corpus examples/corpus.jsonl --policy config/policy.v1.json
+cargo run --release -- serve --corpus examples/corpus.jsonl --policy config/policy.v2.json
 # without models (deterministic lexical stub; NOT verification): add --stub-models
 ```
 

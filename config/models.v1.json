@@ -1,7 +1,7 @@
 {
   "version": "models-v1.0",
   "defaults": {
-    "verifier": "scifact-3class",
+    "verifier": "scifact-pipeline",
     "relevance": "msmarco-minilm",
     "extractor": "t5-claims",
     "verifiability": "verifiability-distilbert"

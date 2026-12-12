@@ -16,7 +16,7 @@ RUN useradd --create-home --uid 1000 app && mkdir -p /app/audit /app/models /hom
     && chown -R app:app /app /home/app
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 HF_HUB_DISABLE_TELEMETRY=1 AUDITGATE_DEVICE=cpu HF_HOME=/home/app/.cache/huggingface \
-    AUDITGATE_CORPUS=examples/corpus.jsonl AUDITGATE_POLICY=config/policy.v1.json
+    AUDITGATE_CORPUS=examples/corpus.jsonl AUDITGATE_POLICY=config/policy.v2.json
 COPY requirements.txt ./
 RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
 COPY model_service ./model_service

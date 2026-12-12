@@ -37,7 +37,7 @@ struct Common {
     #[arg(long, default_value = "examples/corpus.jsonl")]
     corpus: String,
     /// Versioned policy file.
-    #[arg(long, default_value = "config/policy.v1.json")]
+    #[arg(long, default_value = "config/policy.v2.json")]
     policy: String,
     /// Base URL of the local model service.
     #[arg(

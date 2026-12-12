@@ -323,7 +323,7 @@ mod tests {
 
     #[test]
     fn policy_validation_rejects_unsafe_thresholds() {
-        let mut p: Policy = serde_json::from_str(include_str!("../config/policy.v1.json")).unwrap();
+        let mut p: Policy = serde_json::from_str(include_str!("../config/policy.v2.json")).unwrap();
         assert!(p.validate().is_ok());
         p.decision.contradiction_threshold = 0.4;
         assert!(p.validate().is_err());

@@ -441,7 +441,7 @@ mod tests {
                 .collect(),
         };
         let mut policy: Policy =
-            serde_json::from_str(include_str!("../config/policy.v1.json")).unwrap();
+            serde_json::from_str(include_str!("../config/policy.v2.json")).unwrap();
         policy.extraction = ExtractionMode::Sentences;
         policy.relevance.method = RelevanceMethod::Model; // stub relevance = lexical coverage
         policy.relevance.threshold = 0.5;
