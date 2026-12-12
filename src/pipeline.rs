@@ -2,10 +2,12 @@
 //! text → claims → BM25 documents → sentence relevance gate → verification (calibrated)
 //!      → evidence-aware decision → structured result with provenance.
 use crate::bm25::BM25;
+use crate::corpus::Document;
 use crate::models::{ModelError, ModelInfo, Models};
 use crate::policy::{
     self, ClaimDecision, Decision, ExtractionMode, Policy, RelevanceMethod, Status,
 };
+use crate::web::{MAX_WEB_CLAIMS, WebSearch};
 use serde::Serialize;
 use std::time::Instant;
 
@@ -27,8 +29,9 @@ pub struct Probabilities {
 pub struct EvidenceDocument {
     pub document_id: String,
     pub title: String,
-    /// 1-based BM25 rank among retrieved documents.
+    /// 1-based rank among retrieved documents.
     pub rank: usize,
+    /// BM25 score, or the search service's own score for web evidence.
     pub bm25_score: f64,
     /// Sentences that passed the relevance gate, in document order: the verified premise.
     pub sentences: Vec<EvidenceSentence>,
@@ -77,12 +80,23 @@ pub struct Timings {
 
 #[derive(Serialize, Debug, Clone)]
 pub struct TextAudit {
+    /// Where the evidence came from.
+    pub source: Source,
     pub decision: Decision,
     pub reason: String,
     pub policy_version: String,
     pub models: Vec<ModelInfo>,
     pub claims: Vec<ClaimAudit>,
     pub timings: Timings,
+}
+
+/// Evidence source of an audit. Only `Corpus` is reproducible and evaluated.
+#[derive(Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Source {
+    #[default]
+    Corpus,
+    Web,
 }
 
 pub struct Claim {
@@ -96,6 +110,8 @@ pub struct Engine {
     pub index: BM25,
     pub policy: Policy,
     pub models: Box<dyn Models>,
+    /// Present only when a search key is configured.
+    pub web: Option<WebSearch>,
 }
 
 pub fn split_sentences(text: &str) -> Vec<String> {
@@ -155,6 +171,7 @@ impl Engine {
     pub fn audit_claim(
         &self,
         claim: &Claim,
+        source: Source,
         timings: &mut Timings,
         models_used: &mut Vec<ModelInfo>,
     ) -> Result<ClaimAudit, ModelError> {
@@ -180,7 +197,15 @@ impl Engine {
         let p = &self.policy;
 
         let t = Instant::now();
-        let documents = self.index.search(&claim.text, p.retrieval.top_documents);
+        let k = p.retrieval.top_documents;
+        let web_documents;
+        let documents: Vec<(&Document, f64)> = match source {
+            Source::Corpus => self.index.search(&claim.text, k),
+            Source::Web => {
+                web_documents = self.web()?.search(&claim.text, k)?;
+                web_documents.iter().map(|(d, s)| (d, *s)).collect()
+            }
+        };
         timings.retrieval_ms += t.elapsed().as_millis();
 
         // Every sentence of every retrieved document is a candidate.
@@ -317,7 +342,14 @@ impl Engine {
         })
     }
 
-    pub fn audit_text(&self, text: &str) -> Result<TextAudit, ModelError> {
+    fn web(&self) -> Result<&WebSearch, ModelError> {
+        self.web.as_ref().ok_or_else(|| ModelError {
+            code: "web_search_disabled",
+            message: "This server has no web search key.".into(),
+        })
+    }
+
+    pub fn audit_text(&self, text: &str, source: Source) -> Result<TextAudit, ModelError> {
         let start = Instant::now();
         let mut timings = Timings::default();
         let mut models_used = Vec::new();
@@ -325,15 +357,28 @@ impl Engine {
         let t = Instant::now();
         let claims = self.extract(text)?;
         timings.extraction_ms = t.elapsed().as_millis();
+        if source == Source::Web {
+            self.web()?;
+            let n = claims.iter().filter(|c| c.verifiable).count();
+            if n > MAX_WEB_CLAIMS {
+                return Err(ModelError {
+                    code: "too_many_claims",
+                    message: format!(
+                        "This text has {n} claims. A web check covers at most {MAX_WEB_CLAIMS} at a time, so split the text."
+                    ),
+                });
+            }
+        }
 
         let audits = claims
             .iter()
-            .map(|c| self.audit_claim(c, &mut timings, &mut models_used))
+            .map(|c| self.audit_claim(c, source, &mut timings, &mut models_used))
             .collect::<Result<Vec<_>, _>>()?;
         let decision = policy::overall(&audits.iter().map(|a| a.decision).collect::<Vec<_>>());
         let reason = summarise(&audits, decision);
         timings.total_ms = start.elapsed().as_millis();
         Ok(TextAudit {
+            source,
             decision,
             reason,
             policy_version: self.policy.version.clone(),
@@ -420,6 +465,7 @@ mod tests {
             ]),
             policy,
             models: Box::new(StubModels),
+            web: None,
         }
     }
 
@@ -434,7 +480,10 @@ mod tests {
     #[test]
     fn supported_claim_is_allowed_with_provenance() {
         let r = engine()
-            .audit_text("Uppsala University is the oldest university in Sweden.")
+            .audit_text(
+                "Uppsala University is the oldest university in Sweden.",
+                Source::Corpus,
+            )
             .unwrap();
         assert_eq!(r.decision, Decision::Allow);
         let c = &r.claims[0];
@@ -446,7 +495,10 @@ mod tests {
     #[test]
     fn contradicted_claim_is_blocked() {
         let r = engine()
-            .audit_text("Pure water boils at 50 degrees Celsius at sea level.")
+            .audit_text(
+                "Pure water boils at 50 degrees Celsius at sea level.",
+                Source::Corpus,
+            )
             .unwrap();
         assert_eq!(r.claims[0].status, Status::Contradicted);
         assert_eq!(r.decision, Decision::Block);
@@ -455,7 +507,10 @@ mod tests {
     #[test]
     fn claim_without_relevant_evidence_is_review_and_explains_rejections() {
         let r = engine()
-            .audit_text("The Great Wall of China is visible from the Moon.")
+            .audit_text(
+                "The Great Wall of China is visible from the Moon.",
+                Source::Corpus,
+            )
             .unwrap();
         let c = &r.claims[0];
         assert_eq!(
@@ -468,7 +523,7 @@ mod tests {
     #[test]
     fn mixed_text_takes_most_severe_decision() {
         let r = engine()
-            .audit_text("Uppsala University is the oldest university in Sweden. Pure water boils at 50 degrees Celsius at sea level.")
+            .audit_text("Uppsala University is the oldest university in Sweden. Pure water boils at 50 degrees Celsius at sea level.", Source::Corpus)
             .unwrap();
         assert_eq!(r.claims.len(), 2);
         assert_eq!(r.decision, Decision::Block);

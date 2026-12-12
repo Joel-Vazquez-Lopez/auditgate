@@ -4,7 +4,7 @@
 //! each claim, the decisions, scores and evidence identifiers, but no submitted text. Evidence
 //! passages come from the configured public corpus and are referenced by id and sentence index.
 //! `Privacy::Full` also stores the input and claim texts; use it only for data you may retain.
-use crate::pipeline::TextAudit;
+use crate::pipeline::{Source, TextAudit};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::OpenOptions;
@@ -59,7 +59,12 @@ impl AuditStore {
                     "max_support": c.max_support,
                     "max_contradiction": c.max_contradiction,
                     "evidence": c.evidence.iter().map(|e| serde_json::json!({
-                        "document_id": e.document_id,
+                        // A page found by searching for the claim can reveal it, so its address is hashed too.
+                        "document_id": if audit.source == Source::Web && self.privacy == Privacy::Hashed {
+                            format!("sha256:{}", sha256(&e.document_id))
+                        } else {
+                            e.document_id.clone()
+                        },
                         "sentences": e.sentences.iter().map(|s| s.index).collect::<Vec<_>>(),
                         "relevance": e.sentences.iter().map(|s| s.relevance).collect::<Vec<_>>(),
                         "label": e.label,
@@ -79,6 +84,7 @@ impl AuditStore {
             "privacy": self.privacy,
             "input_sha256": sha256(input),
             "input_chars": input.chars().count(),
+            "source": audit.source,
             "policy_version": audit.policy_version,
             "models": audit.models,
             "decision": audit.decision,
@@ -176,6 +182,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = AuditStore::new(dir.path().join("audit.jsonl"), Privacy::Hashed);
         let audit = TextAudit {
+            source: Source::Corpus,
             decision: Decision::NoCheckNeeded,
             reason: "x".into(),
             policy_version: "p".into(),
@@ -201,6 +208,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = AuditStore::new(dir.path().join("a.jsonl"), Privacy::Full);
         let audit = TextAudit {
+            source: Source::Corpus,
             decision: Decision::NoCheckNeeded,
             reason: "x".into(),
             policy_version: "p".into(),

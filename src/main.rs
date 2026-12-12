@@ -14,6 +14,7 @@ mod pipeline;
 mod policy;
 mod server;
 mod tacer;
+mod web;
 
 use clap::{Args, Parser, Subcommand};
 use std::io::{BufRead, Write};
@@ -49,6 +50,13 @@ struct Common {
     /// models). Its outputs are NOT verification results; claims are split into sentences.
     #[arg(long)]
     stub_models: bool,
+    /// Address of the web search service, used only when the TAVILY_API_KEY variable is set.
+    #[arg(
+        long,
+        env = "AUDITGATE_WEB_SEARCH_URL",
+        default_value = "https://api.tavily.com"
+    )]
+    web_search_url: String,
 }
 
 #[derive(Subcommand)]
@@ -57,6 +65,9 @@ enum Command {
     Audit {
         #[command(flatten)]
         common: Common,
+        /// Search the web for evidence instead of using the corpus (needs TAVILY_API_KEY; sends each claim to Tavily).
+        #[arg(long)]
+        web: bool,
         text: String,
     },
     /// Run the HTTP API and the demo page.
@@ -119,7 +130,12 @@ fn engine(common: &Common) -> Result<pipeline::Engine, String> {
             "policy": policy.version, "corpus": common.corpus, "documents": documents.len(), "model_service": common.model_service,
         }),
     );
+    let web = std::env::var("TAVILY_API_KEY")
+        .ok()
+        .filter(|key| !key.trim().is_empty())
+        .map(|key| web::WebSearch::new(&common.web_search_url, key.trim()));
     Ok(pipeline::Engine {
+        web,
         index: bm25::BM25::new(documents),
         policy,
         models: if common.stub_models {
@@ -143,9 +159,16 @@ fn read_claims(path: &str) -> Result<Vec<serde_json::Value>, String> {
 
 fn run(cli: Cli) -> Result<(), String> {
     match cli.command {
-        Command::Audit { common, text } => {
+        Command::Audit { common, web, text } => {
             let engine = engine(&common)?;
-            let audit = engine.audit_text(&text).map_err(|e| e.to_string())?;
+            let source = if web {
+                pipeline::Source::Web
+            } else {
+                pipeline::Source::Corpus
+            };
+            let audit = engine
+                .audit_text(&text, source)
+                .map_err(|e| e.to_string())?;
             println!("{}", serde_json::to_string_pretty(&audit).unwrap());
         }
         Command::Serve {
@@ -214,7 +237,7 @@ fn run(cli: Cli) -> Result<(), String> {
                 let mut timings = pipeline::Timings::default();
                 let start = std::time::Instant::now();
                 let audit = engine
-                    .audit_claim(&c, &mut timings, &mut Vec::new())
+                    .audit_claim(&c, pipeline::Source::Corpus, &mut timings, &mut Vec::new())
                     .map_err(|e| e.to_string())?;
                 timings.total_ms = start.elapsed().as_millis();
                 let row = serde_json::json!({ "claim_id": claim["claim_id"], "gold": claim["gold"], "audit": audit, "timings": timings });

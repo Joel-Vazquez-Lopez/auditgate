@@ -2,10 +2,10 @@
 use crate::audit_store::{AuditStore, new_id};
 use crate::log;
 use crate::models::HttpModels;
-use crate::pipeline::Engine;
+use crate::pipeline::{Engine, Source};
 use axum::{
     Json, Router,
-    extract::{Path, State},
+    extract::{DefaultBodyLimit, Multipart, Path, State, multipart::MultipartRejection},
     http::{StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::{get, post},
@@ -14,6 +14,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 pub const MAX_INPUT_CHARS: usize = 4000;
+const MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
 
 pub struct AppState {
     pub engine: Engine,
@@ -28,6 +29,8 @@ pub struct AppState {
 #[derive(Deserialize)]
 pub struct AuditRequest {
     pub text: String,
+    #[serde(default)]
+    pub source: Source,
 }
 
 fn error(status: StatusCode, code: &str, message: impl Into<String>) -> Response {
@@ -48,6 +51,10 @@ pub fn router(state: Arc<AppState>) -> Router {
         .route("/v1/policy", get(policy))
         .route("/v1/corpus", get(corpus))
         .route("/v1/audit", post(audit))
+        .route(
+            "/v1/document",
+            post(document).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES + 64 * 1024)),
+        )
         .route("/v1/audits/{id}", get(get_audit))
         .with_state(state)
 }
@@ -76,8 +83,12 @@ async fn policy(State(state): State<Arc<AppState>>) -> Response {
 }
 
 async fn corpus(State(state): State<Arc<AppState>>) -> Response {
-    Json(serde_json::json!({ "name": state.corpus, "documents": state.engine.index.len() }))
-        .into_response()
+    Json(serde_json::json!({
+        "name": state.corpus,
+        "documents": state.engine.index.len(),
+        "web_search": state.engine.web.is_some(),
+    }))
+    .into_response()
 }
 
 async fn audit(
@@ -88,7 +99,7 @@ async fn audit(
         return error(
             StatusCode::BAD_REQUEST,
             "invalid_request",
-            "Expected JSON: {\"text\": \"...\"}",
+            "Expected JSON: {\"text\": \"...\", \"source\": \"corpus\" or \"web\"}",
         );
     };
     let text = request.text.trim().to_string();
@@ -109,12 +120,13 @@ async fn audit(
             "Other texts are being checked right now. Try again in a few seconds.",
         );
     };
+    let source = request.source;
     let worker = state.clone();
     let input = text.clone();
     let result = tokio::task::spawn_blocking(move || {
         // Held until the work really ends, even if the client disconnects.
         let _permit = permit;
-        worker.engine.audit_text(&input)
+        worker.engine.audit_text(&input, source)
     })
     .await;
     let audit = match result {
@@ -125,10 +137,10 @@ async fn audit(
                 "audit_failed",
                 serde_json::json!({ "code": e.code, "message": e.message }),
             );
-            let status = if e.code == "model_service_unavailable" {
-                StatusCode::SERVICE_UNAVAILABLE
-            } else {
-                StatusCode::BAD_GATEWAY
+            let status = match e.code {
+                "model_service_unavailable" => StatusCode::SERVICE_UNAVAILABLE,
+                "web_search_disabled" | "too_many_claims" => StatusCode::BAD_REQUEST,
+                _ => StatusCode::BAD_GATEWAY,
             };
             return error(status, e.code, e.message);
         }
@@ -156,7 +168,7 @@ async fn audit(
         "info",
         "audit",
         serde_json::json!({
-            "id": id, "decision": audit.decision, "claims": audit.claims.len(),
+            "id": id, "source": audit.source, "decision": audit.decision, "claims": audit.claims.len(),
             "policy": audit.policy_version, "total_ms": audit.timings.total_ms, "stored": stored,
         }),
     );
@@ -165,6 +177,67 @@ async fn audit(
     body["created_at"] = serde_json::json!(created_at);
     body["stored"] = serde_json::json!(stored);
     ([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response()
+}
+
+/// Extracts the text of an uploaded document. Nothing is checked or stored: the caller reviews the text
+/// and sends it to /v1/audit.
+async fn document(
+    State(state): State<Arc<AppState>>,
+    multipart: Result<Multipart, MultipartRejection>,
+) -> Response {
+    let invalid = |message: &str| error(StatusCode::BAD_REQUEST, "invalid_upload", message);
+    let Ok(mut multipart) = multipart else {
+        return invalid("Send the document as the form field \"file\".");
+    };
+    let field = match multipart.next_field().await {
+        Ok(Some(field)) if field.name() == Some("file") => field,
+        Ok(_) => return invalid("Send the document as the form field \"file\"."),
+        Err(e) => return error(e.status(), "invalid_upload", e.body_text()),
+    };
+    let name = field.file_name().unwrap_or_default().to_string();
+    let bytes = match field.bytes().await {
+        Ok(bytes) if bytes.len() <= MAX_UPLOAD_BYTES => bytes,
+        Err(e) if e.status() != StatusCode::PAYLOAD_TOO_LARGE => {
+            return error(e.status(), "invalid_upload", e.body_text());
+        }
+        _ => {
+            return error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "file_too_large",
+                "The document is larger than 10 MB.",
+            );
+        }
+    };
+    let Ok(permit) = state.slots.clone().try_acquire_owned() else {
+        return error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "busy",
+            "Other texts are being checked right now. Try again in a few seconds.",
+        );
+    };
+    // A parser can panic on a malformed file; that surfaces here as a join error, not a crash.
+    let parsed = tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        crate::document::read_upload(&name, &bytes)
+    })
+    .await
+    .unwrap_or_else(|_| Err("The document is damaged or uses an unsupported format.".into()));
+    let text = match parsed {
+        Ok(text) => text,
+        Err(message) => {
+            return error(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "unreadable_document",
+                message,
+            );
+        }
+    };
+    let characters = text.chars().count();
+    let shown: String = text.chars().take(MAX_INPUT_CHARS).collect();
+    Json(serde_json::json!({
+        "text": shown, "characters": characters, "truncated": characters > MAX_INPUT_CHARS,
+    }))
+    .into_response()
 }
 
 async fn get_audit(State(state): State<Arc<AppState>>, Path(id): Path<String>) -> Response {
