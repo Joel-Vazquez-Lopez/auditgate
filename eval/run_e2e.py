@@ -13,8 +13,10 @@ only used for risk-coverage curves and is checked against Rust on every claim.
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import time
+import urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +29,7 @@ POLICIES = RESULTS / "policies"
 SETS = {"calib": ("data/eval/scifact_claims_calib.jsonl", "data/eval/scifact_corpus.jsonl"),
         "test_id": ("data/eval/scifact_claims_test.jsonl", "data/eval/scifact_corpus.jsonl"),
         "test_ood": ("data/eval/climatefever_claims.jsonl", "data/eval/climatefever_corpus.jsonl")}
+GOLD_DOCS = {c["claim_id"]: c["gold_documents"] for path, _ in SETS.values() for c in map(json.loads, open(ROOT / path))}
 EXPECTED = {"supported": "ALLOW", "contradicted": "BLOCK", "insufficient_evidence": "REVIEW", "conflicting": "REVIEW"}
 
 rel = json.load(open(RESULTS / "relevance.json"))["gates"]
@@ -93,6 +96,25 @@ def mirror(row, policy, s=None, c=None):
         return "REVIEW"
     sup, con = max(p[0] for p in probs) >= s, max(p[1] for p in probs) >= c
     return "REVIEW" if sup == con else ("ALLOW" if sup else "BLOCK")
+
+
+def distractors_only(rows, policy):
+    """Robustness: the decision when no gold document is retrieved. Documents are verified independently, so
+    dropping the gold documents' evidence replays the rule on the remaining ones. REVIEW is the only correct
+    answer (caveat: an unannotated document can still be real evidence)."""
+    decisions = []
+    for r in rows:
+        gold = set(GOLD_DOCS.get(r["claim_id"], []))
+        if gold:
+            evidence = [e for e in r["audit"]["evidence"] if e["document_id"] not in gold]
+            decisions.append(mirror({"audit": {"evidence": evidence}}, policy))
+    return {"n": len(decisions), **{d: decisions.count(d) / len(decisions) for d in ("ALLOW", "REVIEW", "BLOCK")}}
+
+
+def service_memory():
+    """Peak since the service started: restart it before each configuration to compare configurations."""
+    with urllib.request.urlopen(os.environ.get("AUDITGATE_MODEL_SERVICE", "http://127.0.0.1:8001") + "/health", timeout=10) as r:
+        return json.load(r)["memory"]
 
 
 def score(decisions, gold):
@@ -175,6 +197,8 @@ for name in args.configs:
         lat = np.array([r["timings"]["total_ms"] for r in rows])
         entry[split] = {**score(rust, [r["gold"] for r in rows]), "python_mirror_mismatches": mismatches,
                         "latency_ms": {"p50": float(np.percentile(lat, 50)), "p95": float(np.percentile(lat, 95)), "mean": float(lat.mean())},
+                        "distractors_only": distractors_only(rows, policy),
+                        "service_memory": service_memory(),
                         "curve": curve(rows, policy)}
         e = entry[split]
         print(f"  {split}: acc {e['decision_accuracy']:.3f} FA {e['false_allow_rate']:.3f} FB {e['false_block_rate']:.3f} "

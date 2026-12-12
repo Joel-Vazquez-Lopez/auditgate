@@ -17,6 +17,8 @@ import hashlib
 import json
 import math
 import os
+import resource
+import sys
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
@@ -136,9 +138,17 @@ class VerifyRequest(BaseModel):
     premises: list[str] = Field(max_length=MAX_ITEMS)
 
 
+def memory() -> dict:
+    """Peak resident memory of this process and, on Apple GPUs, memory currently held by the Metal driver."""
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+    return {"peak_rss_bytes": peak,
+            "mps_driver_bytes": torch.mps.driver_allocated_memory() if DEVICE.type == "mps" else None}
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "device": str(DEVICE), "registry": REGISTRY["version"], "defaults": REGISTRY["defaults"],
+            "memory": memory(),
             "loaded": {"classifiers": classifier.cache_info().currsize, "cross_encoders": cross_encoder.cache_info().currsize,
                        "seq2seq": seq2seq.cache_info().currsize},
             "models": {n: {"kind": m["kind"], "source": m["source"]} for n, m in REGISTRY["models"].items()}}
