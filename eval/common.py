@@ -5,6 +5,7 @@ import json
 import platform
 import subprocess
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -27,12 +28,17 @@ ALIASES = {
     "not_entailment": "insufficient_evidence",
 }
 
-VERIFIERS = {
-    "nli-generic": "cross-encoder/nli-deberta-v3-base",
-    "nli-fact": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
-    "scifact-2class": str(MODELS / "scifact-2class"),
-    "scifact-3class": str(MODELS / "scifact-3class"),
-}
+# The same registry (and pinned Hub revisions) as the model service.
+REGISTRY = json.loads((ROOT / "config/models.v1.json").read_text())["models"]
+VERIFIERS = ["nli-generic", "nli-fact", "scifact-2class", "scifact-3class"]
+
+
+def model_source(name):
+    """(path or Hub id, from_pretrained keyword arguments) of a registered model."""
+    entry = REGISTRY[name]
+    if entry["source"].startswith("./"):
+        return str(ROOT / entry["source"][2:]), {}
+    return entry["source"], {"revision": entry["revision"]}
 
 
 def jsonl(path):
@@ -44,7 +50,9 @@ def load(name):
 
 
 def git_commit():
-    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    """Short commit id, marked -dirty when tracked files differ from it."""
+    return subprocess.run(["git", "describe", "--always", "--dirty", "--exclude", "*"], cwd=ROOT,
+                          capture_output=True, text=True).stdout.strip()
 
 
 def manifest(**extra):
@@ -54,24 +62,21 @@ def manifest(**extra):
             "dataset_sha256": data_manifest["sha256"], **extra}
 
 
-def model_revision(path_or_id):
-    p = Path(path_or_id)
-    if p.exists():
-        h = hashlib.sha256()
-        for f in sorted(p.glob("*.safetensors")):
-            h.update(f.read_bytes())
-        return "local-sha256:" + h.hexdigest()[:16]
-    try:
-        from huggingface_hub import model_info
-        return model_info(path_or_id).sha
-    except Exception:  # offline
-        return "unknown"
+@lru_cache(maxsize=None)
+def model_revision(name):
+    path, kwargs = model_source(name)
+    if kwargs:
+        return kwargs["revision"]
+    h = hashlib.sha256()
+    for f in sorted(Path(path).glob("*.safetensors")):
+        h.update(f.read_bytes())
+    return "local-sha256:" + h.hexdigest()[:16]
 
 
 def load_verifier(name):
-    path = VERIFIERS[name]
-    tok = AutoTokenizer.from_pretrained(path)
-    model = AutoModelForSequenceClassification.from_pretrained(path).to(DEVICE).eval()
+    path, kwargs = model_source(name)
+    tok = AutoTokenizer.from_pretrained(path, **kwargs)
+    model = AutoModelForSequenceClassification.from_pretrained(path, **kwargs).to(DEVICE).eval()
     order = [ALIASES[model.config.id2label[i].lower()] for i in range(model.config.num_labels)]
     return tok, model, order
 
@@ -79,7 +84,7 @@ def load_verifier(name):
 @torch.no_grad()
 def verifier_logits(name, pairs, batch_size=16, max_length=256):
     """Returns logits in CLASSES order; a missing class (2-class model) gets -inf. Cached on disk."""
-    key = hashlib.sha1(json.dumps([name, [(p["premise"], p["claim"]) for p in pairs]]).encode()).hexdigest()[:16]
+    key = hashlib.sha1(json.dumps([name, model_revision(name), max_length, [(p["premise"], p["claim"]) for p in pairs]]).encode()).hexdigest()[:16]
     CACHE.mkdir(parents=True, exist_ok=True)
     path = CACHE / f"logits_{name}_{key}.npy"
     if path.exists():
@@ -91,6 +96,10 @@ def verifier_logits(name, pairs, batch_size=16, max_length=256):
         enc = tok([p["premise"] for p in batch], [p["claim"] for p in batch], truncation="only_first",
                   max_length=max_length, padding=True, return_tensors="pt").to(DEVICE)
         logits = model(**enc).logits.float().cpu().numpy()
+        if i // batch_size % 50 == 0:
+            print(f"  {name}: {i}/{len(pairs)}", flush=True)
+            if DEVICE.type == "mps":
+                torch.mps.empty_cache()  # variable-length batches otherwise grow the MPS heap
         for j, cls in enumerate(order):
             out[i:i + len(batch), CLASSES.index(cls)] = logits[:, j]
     np.save(path, out)

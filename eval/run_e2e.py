@@ -2,6 +2,7 @@
 
     .venv/bin/uvicorn model_service.app:app --port 8001 &   # model service
     cargo build --release
+    .venv/bin/python eval/run_e2e.py --configs msmarco_scifact3 baseline_v01 --sets        # calib only
     .venv/bin/python eval/run_e2e.py --configs msmarco_scifact3 baseline_v01 --sets test_id test_ood
 
 For each configuration: run `auditgate audit-claims` on SciFact calib, choose decision thresholds there
@@ -10,6 +11,7 @@ once on each held-out set. Metrics use the decisions made by Rust; a Python mirr
 only used for risk-coverage curves and is checked against Rust on every claim.
 """
 import argparse
+import hashlib
 import json
 import subprocess
 import time
@@ -17,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import CACHE, RESULTS, manifest
+from common import CACHE, RESULTS, manifest, model_revision
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "target/release/auditgate"
@@ -56,13 +58,21 @@ def config(name):
     }, bool(c.get("fixed"))
 
 
-def run(policy_path, split, out):
+def run(policy_path, split, name):
+    """Runs the Rust engine; cached per policy content, model weights and split."""
+    policy = json.loads(policy_path.read_text())
+    policy.pop("notes")
+    models = [model_revision(policy["verification"]["model"]), model_revision(policy["relevance"]["model"])]
+    key = hashlib.sha256(json.dumps([policy, models], sort_keys=True).encode()).hexdigest()[:12]
+    out = CACHE / f"e2e_{name}_{split}_{key}.jsonl"
+    partial = out.with_suffix(".partial")  # renamed only when the run completes
     if out.exists():
         return [json.loads(l) for l in open(out)]
     claims, corpus = SETS[split]
     start = time.time()
     subprocess.run([str(BIN), "audit-claims", "--policy", str(policy_path), "--corpus", str(ROOT / corpus),
-                    "--input", str(ROOT / claims), "--output", str(out)], check=True, stderr=subprocess.DEVNULL)
+                    "--input", str(ROOT / claims), "--output", str(partial)], check=True)
+    partial.rename(out)
     print(f"  {split}: {time.time() - start:.0f}s", flush=True)
     return [json.loads(l) for l in open(out)]
 
@@ -93,6 +103,9 @@ def score(decisions, gold):
     out = {"n": n, "decision_accuracy": float(correct.mean()),
            "false_allow_rate": float(np.mean((d == "ALLOW") & (g != "supported"))),
            "false_block_rate": float(np.mean((d == "BLOCK") & (g != "contradicted"))),
+           # The same errors as a share of the claims where that error is possible.
+           "false_allow_given_not_supported": float(np.mean(d[g != "supported"] == "ALLOW")),
+           "false_block_given_not_contradicted": float(np.mean(d[g != "contradicted"] == "BLOCK")),
            "insufficient_blocked": float(np.mean(d[g == "insufficient_evidence"] == "BLOCK")) if (g == "insufficient_evidence").any() else None,
            "review_rate": float(np.mean(~committed)), "coverage": float(np.mean(committed)),
            "risk_on_committed": float(np.mean(~correct[committed])) if committed.any() else None,
@@ -103,7 +116,7 @@ def score(decisions, gold):
 def select(rows, policy):
     gold = [r["gold"] for r in rows]
     best = None
-    grid = np.round(np.arange(0.50, 0.995, 0.01), 2)
+    grid = np.round(np.arange(0.51, 0.995, 0.01), 2)
     for s in grid:
         for c in grid:
             m = score([mirror(r, policy, s, c) for r in rows], gold)
@@ -119,7 +132,7 @@ def select(rows, policy):
 def curve(rows, policy):
     gold = [r["gold"] for r in rows]
     pts = []
-    for t in np.round(np.arange(0.50, 1.0, 0.02), 2):
+    for t in np.round(np.arange(0.52, 1.0, 0.02), 2):
         m = score([mirror(r, policy, t, t) for r in rows], gold)
         pts.append({"threshold": float(t), "coverage": m["coverage"], "risk": m["risk_on_committed"],
                     "false_allow": m["false_allow_rate"], "false_block": m["false_block_rate"]})
@@ -128,7 +141,7 @@ def curve(rows, policy):
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--configs", nargs="+", required=True)
-ap.add_argument("--sets", nargs="+", default=["test_id"])
+ap.add_argument("--sets", nargs="*", default=["test_id"])
 args = ap.parse_args()
 POLICIES.mkdir(parents=True, exist_ok=True)
 summary_path = RESULTS / "e2e.json"
@@ -139,7 +152,7 @@ for name in args.configs:
     policy, fixed = config(name)
     draft = POLICIES / f"{name}.draft.json"
     draft.write_text(json.dumps(policy, indent=2))
-    calib_rows = run(draft, "calib", CACHE / f"e2e_{name}_calib.jsonl")
+    calib_rows = run(draft, "calib", name)
     if fixed:
         met = True
     else:
@@ -152,8 +165,11 @@ for name in args.configs:
     frozen.write_text(json.dumps(policy, indent=2) + "\n")
     entry = {"policy": policy, "target_met_on_calib": met,
              "calib": score([mirror(r, policy) for r in calib_rows], [r["gold"] for r in calib_rows])}
+    c = entry["calib"]
+    print(f"  calib: thresholds {policy['decision']} met={met} acc {c['decision_accuracy']:.3f} FA {c['false_allow_rate']:.3f} "
+          f"FB {c['false_block_rate']:.3f} review {c['review_rate']:.3f}", flush=True)
     for split in args.sets:
-        rows = run(frozen, split, CACHE / f"e2e_{name}_{split}.jsonl")
+        rows = run(frozen, split, name)
         rust = [r["audit"]["decision"] for r in rows]
         mismatches = sum(a != mirror(r, policy) for a, r in zip(rust, rows))
         lat = np.array([r["timings"]["total_ms"] for r in rows])

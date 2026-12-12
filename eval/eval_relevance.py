@@ -7,13 +7,13 @@ G: can a gate keep real (often paraphrased) evidence while rejecting unrelated a
    sentences? Each gate's threshold is chosen on SciFact `calib` for gold-sentence recall >= 0.90, then
    frozen and applied to test-id (SciFact dev) and test-ood (Climate-FEVER).
 """
+import hashlib
 import json
 import random
-import re
 
 import numpy as np
 
-from common import CACHE, RESULTS, jsonl, load, manifest, model_revision, softmax, verifier_logits
+from common import CACHE, RESULTS, jsonl, load, manifest, model_revision, model_source, softmax, verifier_logits
 
 STOP = {"a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "for", "is", "are", "was", "were", "be", "been",
         "being", "with", "by", "from", "as", "that", "this", "these", "those"}
@@ -96,11 +96,12 @@ def score(gate, rows):
     if gate == "lexical":
         return np.array([lexical(c, s) for c, s, _ in rows])
     if gate == "msmarco":
-        key = CACHE / f"msmarco_{abs(hash(tuple(rows))) % 10**12}.npy"
+        key = CACHE / f"msmarco_{hashlib.sha1(json.dumps([model_revision('msmarco-minilm'), rows]).encode()).hexdigest()[:16]}.npy"
         if key.exists():
             return np.load(key)
         from sentence_transformers import CrossEncoder
-        ce = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2", revision="233902d25c440f23af6f7d6e94d2946bac0bee0a")
+        path, kwargs = model_source("msmarco-minilm")
+        ce = CrossEncoder(path, **kwargs)
         out = np.array(ce.predict([[c, s] for c, s, _ in rows], batch_size=64))
         np.save(key, out)
         return out
@@ -117,8 +118,7 @@ def auc(pos, neg):
 
 
 gates = ["lexical", "msmarco", "nli:nli-generic", "nli:scifact-3class"]
-report = {"manifest": manifest(models={"msmarco": "cross-encoder/ms-marco-MiniLM-L-6-v2@233902d",
-                                       "scifact-3class": model_revision("models/scifact-3class")}),
+report = {"manifest": manifest(models={n: model_revision(n) for n in ("msmarco-minilm", "nli-generic", "scifact-3class")}),
           "retrieval": retrieval, "pair_counts": {k: {t: sum(r[2] == t for r in v) for t in ("gold", "topical", "unrelated")} for k, v in sets.items()},
           "gates": {}}
 for gate in gates:

@@ -78,4 +78,15 @@ versioned and frozen before it touches `test-id` or `test-ood`.
 
 ## Changes after the protocol was fixed
 
-(none yet)
+2026-12-12, before any held-out metric was computed (an interrupted run had cached some generic-NLI logits;
+no metric was derived from them). These make ambiguous points explicit:
+
+- False-allow and false-block rates are shares of **all** claims in a split. The rates conditional on the
+  claims where the error is possible are reported next to them.
+- Among threshold pairs (grid 0.51–0.99, step 0.01) that meet both 5% targets on `calib`, the pair with the
+  lowest review rate is selected; ties go to the highest thresholds. The fallback when no pair qualifies is 0.99/0.99.
+- The **primary configuration** is the one that meets the targets on `calib` with the lowest review rate there
+  (ties: higher `calib` decision accuracy). All others are reported as ablations. V0.1 keeps its fixed thresholds.
+- All frozen policies are committed before the first end-to-end held-out run.
+- `calib` also selected the verifier checkpoint (early stopping) and the temperature, so `calib` figures are
+  optimistic and are never reported as performance.

@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 use std::time::Duration;
 
+/// Most passages the model service accepts in one request (MAX_ITEMS in model_service/app.py).
+const MAX_ITEMS: usize = 256;
+
 static SERVICE_URL: OnceLock<String> = OnceLock::new();
 
 /// Base URL of the model service for code that does not hold an `HttpModels` (claim extraction).
@@ -136,11 +139,24 @@ impl Models for HttpModels {
         if passages.is_empty() {
             return Ok((Vec::new(), ModelInfo::default()));
         }
-        let r: RelevanceResponse = self.post(
-            "/v1/relevance",
-            serde_json::json!({ "model": model, "claim": claim, "passages": passages }),
-        )?;
-        Ok((r.scores, r.model))
+        // Passages are scored independently, so long documents are split over several requests.
+        let mut scores = Vec::with_capacity(passages.len());
+        let mut info = ModelInfo::default();
+        for chunk in passages.chunks(MAX_ITEMS) {
+            let r: RelevanceResponse = self.post(
+                "/v1/relevance",
+                serde_json::json!({ "model": model, "claim": claim, "passages": chunk }),
+            )?;
+            if r.scores.len() != chunk.len() {
+                return Err(ModelError {
+                    code: "model_service_bad_response",
+                    message: "relevance model returned a different number of scores".into(),
+                });
+            }
+            scores.extend(r.scores);
+            info = r.model;
+        }
+        Ok((scores, info))
     }
 
     fn verify(
@@ -217,5 +233,66 @@ impl Models for StubModels {
                 revision: "test".into(),
             },
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+
+    /// Minimal model service enforcing the real per-request limit; scores = passage numbers.
+    fn limited_service() -> String {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let mut raw = Vec::new();
+                let mut buf = [0u8; 4096];
+                let body = loop {
+                    let n = stream.read(&mut buf).unwrap();
+                    raw.extend_from_slice(&buf[..n]);
+                    let text = String::from_utf8_lossy(&raw).to_string();
+                    if let Some((_, body)) = text.split_once("\r\n\r\n") {
+                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(body) {
+                            break v;
+                        }
+                    }
+                    assert!(n > 0, "connection closed before the full request arrived");
+                };
+                let passages = body["passages"].as_array().unwrap();
+                let (status, reply) = if passages.len() > 256 {
+                    ("422 Unprocessable Entity", serde_json::json!({}))
+                } else {
+                    let scores: Vec<f64> = passages
+                        .iter()
+                        .map(|p| p.as_str().unwrap().parse().unwrap())
+                        .collect();
+                    (
+                        "200 OK",
+                        serde_json::json!({"scores": scores, "model": {"name": "m", "revision": "r"}}),
+                    )
+                };
+                let reply = reply.to_string();
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                    reply.len()
+                )
+                .unwrap();
+            }
+        });
+        url
+    }
+
+    #[test]
+    fn relevance_splits_requests_above_the_service_limit_and_keeps_order() {
+        let passages: Vec<String> = (0..600).map(|i| i.to_string()).collect();
+        let (scores, info) = HttpModels::new(&limited_service())
+            .relevance("m", "claim", &passages)
+            .unwrap();
+        assert_eq!(scores, (0..600).map(f64::from).collect::<Vec<_>>());
+        assert_eq!(info.name, "m");
     }
 }

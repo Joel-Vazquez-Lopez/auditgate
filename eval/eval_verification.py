@@ -9,13 +9,13 @@ import json
 
 import numpy as np
 
-from common import CLASSES, RESULTS, VERIFIERS, fit_temperature, load, manifest, metrics, model_revision, softmax, verifier_logits
+from common import CLASSES, REGISTRY, RESULTS, VERIFIERS, fit_temperature, load, manifest, metrics, model_revision, softmax, verifier_logits
 
 SETS = {"calib": "scifact_pairs_calib", "test_id": "scifact_pairs_test", "unrelated": "scifact_pairs_test_unrelated",
         "test_ood": "climatefever_pairs"}
 data = {k: load(v) for k, v in SETS.items()}
 y = {k: np.array([CLASSES.index(p["label"]) for p in v]) for k, v in data.items()}
-report = {"manifest": manifest(verifiers={n: {"path": p, "revision": model_revision(p)} for n, p in VERIFIERS.items()}),
+report = {"manifest": manifest(verifiers={n: {"source": REGISTRY[n]["source"], "revision": model_revision(n)} for n in VERIFIERS}),
           "results": {}}
 
 for name in VERIFIERS:
