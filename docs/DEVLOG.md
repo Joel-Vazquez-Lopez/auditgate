@@ -31,3 +31,18 @@ outside the corpus are honest REVIEW ("not covered"); non-English claims are tra
 language", never verified badly; claim locations come from the source sentence or segment. Recordings are
 processed in a temp dir and deleted; nothing is retained without opt-in. Order: evaluated text engine and
 report first, then recorded audio; live streaming out of scope.
+
+## 2026-12-12: first held-out results (version 1) and version 2
+
+- Version 1 (`lexical_scifact3`), held out: SciFact accuracy 0.547, review 0.700, false allow 0.030, false block 0.047;
+  Climate-FEVER 0.451 / 0.769 / 0.028 / 0.087. All runs: `results/v1/e2e.json`.
+- Why it abstained so much: on `calib`, 40 of the 56 decidable claims sent to REVIEW had the right sentences selected, but
+  the verifier, trained on hand-picked rationales, was unsure. 14 of 15 wrong decisions came from non-gold documents.
+- Version 2: same recipe plus run-time-like premises. Four candidates, rules fixed first; all four beat version 1 on
+  `calib`. Winner `v2_msmarco_generic`: SciFact 0.700 / 0.507 / 0.043 / 0.053; Climate-FEVER 0.483 / 0.717 / 0.046 / 0.082.
+- Costs of version 2: more claims wrongly allowed out of domain, insufficient-evidence claims blocked 10.7% (version 1:
+  7.1%) on SciFact, and more decisions when only distractors remain (27% against 13%).
+- The FEVER-pretrained base had a lower calib loss (0.425 against 0.506) but did not win: pair-level loss did not
+  predict the end-to-end review rate.
+- Paused, then resumed: the `nli_scifact3`, `msmarco_generic` and `msmarco_scifact2` ablations of version 1.
+- Web evidence returns as an optional mode of the new engine; it uses the search service's excerpts and opens no pages.
