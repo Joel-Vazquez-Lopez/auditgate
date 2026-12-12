@@ -1,0 +1,22 @@
+{
+  "version": "policy-v2.0+v2_lexical_generic",
+  "extraction": "sentences",
+  "retrieval": {
+    "top_documents": 5
+  },
+  "relevance": {
+    "method": "lexical",
+    "model": "msmarco-minilm",
+    "threshold": 0.0,
+    "max_sentences_per_document": 3
+  },
+  "verification": {
+    "model": "scifact-pipeline",
+    "temperature": 1.631554046449837
+  },
+  "decision": {
+    "support_threshold": 0.65,
+    "contradiction_threshold": 0.57
+  },
+  "notes": "Thresholds selected on SciFact calib (165 claims): min review rate s.t. false-allow <= 5% and false-block <= 5% and at most 4 insufficient-evidence claims blocked."
+}

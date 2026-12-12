@@ -117,3 +117,5 @@ held-out numbers are weaker evidence than version 1's. To limit this, everything
 - Only the winner is run on the held-out sets, once.
 - Clarified before any version 2 `calib` run: the guard is applied while choosing thresholds (pairs that break it are
   not eligible), and the relevance thresholds are version 1's, unchanged.
+- **Winner, recorded before its held-out run: `v2_msmarco_generic`** (review rate on `calib` 0.539; `v2_msmarco_fact` 0.570,
+  `v2_lexical_generic` 0.582, `v2_lexical_fact` 0.600, version 1 0.667). It meets the adoption rule.
