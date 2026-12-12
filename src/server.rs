@@ -21,6 +21,8 @@ pub struct AppState {
     pub model_service: Option<HttpModels>,
     /// File name of the evidence corpus, shown by the demo page.
     pub corpus: String,
+    /// Audits allowed to run at once; further requests get 429 instead of queueing without bound.
+    pub slots: Arc<tokio::sync::Semaphore>,
 }
 
 #[derive(Deserialize)]
@@ -100,9 +102,21 @@ async fn audit(
             format!("The text is longer than {MAX_INPUT_CHARS} characters."),
         );
     }
+    let Ok(permit) = state.slots.clone().try_acquire_owned() else {
+        return error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "busy",
+            "Other texts are being checked right now. Try again in a few seconds.",
+        );
+    };
     let worker = state.clone();
     let input = text.clone();
-    let result = tokio::task::spawn_blocking(move || worker.engine.audit_text(&input)).await;
+    let result = tokio::task::spawn_blocking(move || {
+        // Held until the work really ends, even if the client disconnects.
+        let _permit = permit;
+        worker.engine.audit_text(&input)
+    })
+    .await;
     let audit = match result {
         Ok(Ok(audit)) => audit,
         Ok(Err(e)) => {

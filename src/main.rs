@@ -70,6 +70,9 @@ enum Command {
         audit_log: String,
         #[arg(long)]
         no_audit_log: bool,
+        /// Audits that may run at once; more are answered with 429.
+        #[arg(long, env = "AUDITGATE_MAX_CONCURRENT", default_value_t = 4)]
+        max_concurrent: usize,
         /// hashed (default): no submitted text is stored; full: also store input and claim texts.
         #[arg(long, value_enum, default_value = "hashed")]
         privacy: audit_store::Privacy,
@@ -150,6 +153,7 @@ fn run(cli: Cli) -> Result<(), String> {
             addr,
             audit_log,
             no_audit_log,
+            max_concurrent,
             privacy,
         } => {
             let engine = engine(&common)?;
@@ -158,6 +162,7 @@ fn run(cli: Cli) -> Result<(), String> {
             let state = Arc::new(server::AppState {
                 engine,
                 store,
+                slots: Arc::new(tokio::sync::Semaphore::new(max_concurrent)),
                 corpus: std::path::Path::new(&common.corpus)
                     .file_name()
                     .unwrap_or_default()

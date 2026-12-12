@@ -1,0 +1,18 @@
+# docker compose up --build      then open http://localhost:3000
+# Needs models/ (see docs/MODELS.md) and data/eval/scifact_corpus.jsonl (eval/build_datasets.py).
+# Use your own documents: AUDITGATE_CORPUS_FILE=./my-corpus.jsonl docker compose up
+services:
+  auditgate:
+    build: .
+    ports: ["127.0.0.1:3000:3000"]   # loopback only: the API has no authentication
+    environment:
+      AUDITGATE_CORPUS: /app/evidence/corpus.jsonl
+    volumes:
+      - ./models:/app/models:ro
+      - ${AUDITGATE_CORPUS_FILE:-./data/eval/scifact_corpus.jsonl}:/app/evidence/corpus.jsonl:ro
+      - hub-models:/home/app/.cache/huggingface
+      - audit:/app/audit
+    restart: unless-stopped
+volumes:
+  hub-models:
+  audit:

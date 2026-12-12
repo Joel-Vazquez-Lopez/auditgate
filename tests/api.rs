@@ -28,6 +28,10 @@ fn free_port() -> u16 {
 }
 
 fn start(privacy: &str) -> Server {
+    start_with(privacy, &[])
+}
+
+fn start_with(privacy: &str, extra: &[&str]) -> Server {
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("audit.jsonl");
     let port = free_port();
@@ -45,6 +49,7 @@ fn start(privacy: &str) -> Server {
             "config/policy.v1.json",
         ])
         .args(["--audit-log", log.to_str().unwrap(), "--privacy", privacy])
+        .args(extra)
         .stderr(Stdio::piped())
         .spawn()
         .expect("start auditgate");
@@ -160,4 +165,17 @@ fn errors_are_json_with_codes() {
     assert!(body["error"].is_string());
     let r = reqwest::blocking::get(format!("{}/v1/audits/ag_missing", s.base)).unwrap();
     assert_eq!(r.status().as_u16(), 404);
+}
+
+#[test]
+fn requests_above_the_limit_are_refused_and_slots_are_released() {
+    let text =
+        serde_json::json!({"text": "Uppsala University is the oldest university in Sweden."});
+    let full = start_with("hashed", &["--max-concurrent", "0"]);
+    let (status, body) = post(&full.base, text.clone());
+    assert_eq!((status, body["error"].as_str()), (429, Some("busy")));
+    let one = start_with("hashed", &["--max-concurrent", "1"]);
+    for _ in 0..3 {
+        assert_eq!(post(&one.base, text.clone()).0, 200);
+    }
 }

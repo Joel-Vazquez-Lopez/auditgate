@@ -74,6 +74,7 @@ Every error is JSON `{"error": "<code>", "message": "…"}`.
 |---|---|---|
 | 400 | `invalid_request`, `empty_text` | malformed body, blank text |
 | 413 | `text_too_long` | more than 4000 characters |
+| 429 | `busy` | `--max-concurrent` audits (default 4, `AUDITGATE_MAX_CONCURRENT`) are already running |
 | 502 | `extraction_failed` | claims could not be extracted, including when the model service is down during extraction |
 | 502 | `model_service_error`, `model_service_bad_response` | the model service failed or answered unexpectedly |
 | 503 | `model_service_unavailable` | the model service is not reachable |
