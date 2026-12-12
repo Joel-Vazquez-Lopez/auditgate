@@ -33,29 +33,14 @@ pub fn rank_passages(
     });
 
     let response = reqwest::blocking::Client::new()
-        .post("http://127.0.0.1:8001/rerank")
+        .post(format!("{}/rerank", crate::models::service_url()))
         .json(&input)
         .send()
-        .map_err(|error| {
-            format!(
-                "Failed to call reranker model service: {}",
-                error
-            )
-        })?
+        .map_err(|error| format!("Failed to call reranker model service: {}", error))?
         .error_for_status()
-        .map_err(|error| {
-            format!(
-                "Reranker model service returned an error: {}",
-                error
-            )
-        })?
+        .map_err(|error| format!("Reranker model service returned an error: {}", error))?
         .json::<RerankerResponse>()
-        .map_err(|error| {
-            format!(
-                "Invalid reranker model service response: {}",
-                error
-            )
-        })?;
+        .map_err(|error| format!("Invalid reranker model service response: {}", error))?;
 
     if response.scores.len() != passages.len() {
         return Err(format!(

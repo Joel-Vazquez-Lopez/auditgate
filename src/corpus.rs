@@ -15,7 +15,8 @@ pub struct Passage {
 }
 
 pub fn load_corpus(path: &str) -> Result<Vec<Document>, String> {
-    let raw = std::fs::read_to_string(path).map_err(|e| format!("could not read corpus {path}: {e}"))?;
+    let raw =
+        std::fs::read_to_string(path).map_err(|e| format!("could not read corpus {path}: {e}"))?;
     let documents: Vec<Document> = raw
         .lines()
         .enumerate()

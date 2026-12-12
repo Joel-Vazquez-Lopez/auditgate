@@ -3,7 +3,9 @@
 //!      → evidence-aware decision → structured result with provenance.
 use crate::bm25::BM25;
 use crate::models::{ModelError, ModelInfo, Models};
-use crate::policy::{self, ClaimDecision, Decision, ExtractionMode, Policy, RelevanceMethod, Status};
+use crate::policy::{
+    self, ClaimDecision, Decision, ExtractionMode, Policy, RelevanceMethod, Status,
+};
 use serde::Serialize;
 use std::time::Instant;
 
@@ -102,7 +104,8 @@ pub fn split_sentences(text: &str) -> Vec<String> {
     let chars: Vec<char> = text.chars().collect();
     for (i, &c) in chars.iter().enumerate() {
         current.push(c);
-        let end = matches!(c, '.' | '!' | '?') && chars.get(i + 1).is_none_or(|n| n.is_whitespace());
+        let end =
+            matches!(c, '.' | '!' | '?') && chars.get(i + 1).is_none_or(|n| n.is_whitespace());
         if end || c == '\n' {
             if !current.trim().is_empty() {
                 out.push(current.trim().to_string());
@@ -122,7 +125,12 @@ impl Engine {
             ExtractionMode::Sentences => Ok(split_sentences(text)
                 .into_iter()
                 .enumerate()
-                .map(|(i, s)| Claim { text: s.clone(), source_index: i, source_text: s, verifiable: true })
+                .map(|(i, s)| Claim {
+                    text: s.clone(),
+                    source_index: i,
+                    source_text: s,
+                    verifiable: true,
+                })
                 .collect()),
             ExtractionMode::Model => crate::legacy::extract_claims(text)
                 .map(|claims| {
@@ -136,19 +144,37 @@ impl Engine {
                         })
                         .collect()
                 })
-                .map_err(|e| ModelError { code: "extraction_failed", message: e }),
+                .map_err(|e| ModelError {
+                    code: "extraction_failed",
+                    message: e,
+                }),
         }
     }
 
     /// Audits one claim (used directly by the batch evaluation command).
-    pub fn audit_claim(&self, claim: &Claim, timings: &mut Timings, models_used: &mut Vec<ModelInfo>) -> Result<ClaimAudit, ModelError> {
+    pub fn audit_claim(
+        &self,
+        claim: &Claim,
+        timings: &mut Timings,
+        models_used: &mut Vec<ModelInfo>,
+    ) -> Result<ClaimAudit, ModelError> {
         if !claim.verifiable {
             return Ok(ClaimAudit {
-                claim: claim.text.clone(), source_index: claim.source_index, source_text: claim.source_text.clone(),
-                verifiable: false, status: Status::NonVerifiable, decision: Decision::NoCheckNeeded,
-                reason: "Not a checkable factual statement (opinion, question or instruction).".into(),
-                confidence: None, max_support: 0.0, max_contradiction: 0.0, documents_retrieved: 0, sentences_scored: 0,
-                evidence: Vec::new(), rejected: Vec::new(),
+                claim: claim.text.clone(),
+                source_index: claim.source_index,
+                source_text: claim.source_text.clone(),
+                verifiable: false,
+                status: Status::NonVerifiable,
+                decision: Decision::NoCheckNeeded,
+                reason: "Not a checkable factual statement (opinion, question or instruction)."
+                    .into(),
+                confidence: None,
+                max_support: 0.0,
+                max_contradiction: 0.0,
+                documents_retrieved: 0,
+                sentences_scored: 0,
+                evidence: Vec::new(),
+                rejected: Vec::new(),
             });
         }
         let p = &self.policy;
@@ -163,13 +189,21 @@ impl Engine {
             .enumerate()
             .flat_map(|(d, (doc, _))| (0..doc.passages.len()).map(move |s| (d, s)))
             .collect();
-        let texts: Vec<String> = candidates.iter().map(|&(d, s)| documents[d].0.passages[s].text.clone()).collect();
+        let texts: Vec<String> = candidates
+            .iter()
+            .map(|&(d, s)| documents[d].0.passages[s].text.clone())
+            .collect();
 
         let t = Instant::now();
         let scores = match p.relevance.method {
-            RelevanceMethod::Lexical => texts.iter().map(|s| crate::overlap::claim_coverage(&claim.text, [s.as_str()])).collect(),
+            RelevanceMethod::Lexical => texts
+                .iter()
+                .map(|s| crate::overlap::claim_coverage(&claim.text, [s.as_str()]))
+                .collect(),
             RelevanceMethod::Model => {
-                let (scores, info) = self.models.relevance(&p.relevance.model, &claim.text, &texts)?;
+                let (scores, info) =
+                    self.models
+                        .relevance(&p.relevance.model, &claim.text, &texts)?;
                 note_model(models_used, info);
                 scores
             }
@@ -180,12 +214,19 @@ impl Engine {
         let mut per_doc: Vec<Vec<EvidenceSentence>> = vec![Vec::new(); documents.len()];
         let mut rejected = Vec::new();
         for (k, &(d, s)) in candidates.iter().enumerate() {
-            let sentence = EvidenceSentence { index: s, text: texts[k].clone(), relevance: scores[k] };
+            let sentence = EvidenceSentence {
+                index: s,
+                text: texts[k].clone(),
+                relevance: scores[k],
+            };
             if scores[k] >= p.relevance.threshold {
                 per_doc[d].push(sentence);
             } else {
                 rejected.push(RejectedSentence {
-                    document_id: documents[d].0.document_id.clone(), index: s, text: texts[k].clone(), relevance: scores[k],
+                    document_id: documents[d].0.document_id.clone(),
+                    index: s,
+                    text: texts[k].clone(),
+                    relevance: scores[k],
                 });
             }
         }
@@ -197,20 +238,33 @@ impl Engine {
         rejected.sort_by(|a, b| b.relevance.total_cmp(&a.relevance));
         rejected.truncate(3);
 
-        let relevant: Vec<usize> = (0..documents.len()).filter(|&d| !per_doc[d].is_empty()).collect();
+        let relevant: Vec<usize> = (0..documents.len())
+            .filter(|&d| !per_doc[d].is_empty())
+            .collect();
         let premises: Vec<String> = relevant
             .iter()
-            .map(|&d| per_doc[d].iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join(" "))
+            .map(|&d| {
+                per_doc[d]
+                    .iter()
+                    .map(|s| s.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
             .collect();
 
         let t = Instant::now();
-        let (logits, info) = self.models.verify(&p.verification.model, &claim.text, &premises)?;
+        let (logits, info) = self
+            .models
+            .verify(&p.verification.model, &claim.text, &premises)?;
         timings.verification_ms += t.elapsed().as_millis();
         if !premises.is_empty() {
             note_model(models_used, info);
         }
         if logits.len() != premises.len() {
-            return Err(ModelError { code: "model_service_bad_response", message: "verifier returned a different number of results".into() });
+            return Err(ModelError {
+                code: "model_service_bad_response",
+                message: "verifier returned a different number of results".into(),
+            });
         }
 
         let mut evidence = Vec::new();
@@ -218,7 +272,9 @@ impl Engine {
         for (i, &d) in relevant.iter().enumerate() {
             let probs = policy::softmax(logits[i], p.verification.temperature);
             probabilities.push(probs);
-            let best = (0..3).max_by(|&a, &b| probs[a].total_cmp(&probs[b])).unwrap();
+            let best = (0..3)
+                .max_by(|&a, &b| probs[a].total_cmp(&probs[b]))
+                .unwrap();
             evidence.push(EvidenceDocument {
                 document_id: documents[d].0.document_id.clone(),
                 title: documents[d].0.title.clone(),
@@ -226,17 +282,38 @@ impl Engine {
                 bm25_score: documents[d].1,
                 sentences: std::mem::take(&mut per_doc[d]),
                 label: policy::CLASSES[best],
-                probabilities: Probabilities { supported: probs[0], contradicted: probs[1], insufficient_evidence: probs[2] },
+                probabilities: Probabilities {
+                    supported: probs[0],
+                    contradicted: probs[1],
+                    insufficient_evidence: probs[2],
+                },
                 logits: logits[i],
             });
         }
 
-        let ClaimDecision { status, decision, reason, confidence, max_support, max_contradiction } =
-            policy::decide(&probabilities, &p.decision);
+        let ClaimDecision {
+            status,
+            decision,
+            reason,
+            confidence,
+            max_support,
+            max_contradiction,
+        } = policy::decide(&probabilities, &p.decision);
         Ok(ClaimAudit {
-            claim: claim.text.clone(), source_index: claim.source_index, source_text: claim.source_text.clone(),
-            verifiable: true, status, decision, reason, confidence, max_support, max_contradiction,
-            documents_retrieved: documents.len(), sentences_scored: texts.len(), evidence, rejected,
+            claim: claim.text.clone(),
+            source_index: claim.source_index,
+            source_text: claim.source_text.clone(),
+            verifiable: true,
+            status,
+            decision,
+            reason,
+            confidence,
+            max_support,
+            max_contradiction,
+            documents_retrieved: documents.len(),
+            sentences_scored: texts.len(),
+            evidence,
+            rejected,
         })
     }
 
@@ -256,7 +333,14 @@ impl Engine {
         let decision = policy::overall(&audits.iter().map(|a| a.decision).collect::<Vec<_>>());
         let reason = summarise(&audits, decision);
         timings.total_ms = start.elapsed().as_millis();
-        Ok(TextAudit { decision, reason, policy_version: self.policy.version.clone(), models: models_used, claims: audits, timings })
+        Ok(TextAudit {
+            decision,
+            reason,
+            policy_version: self.policy.version.clone(),
+            models: models_used,
+            claims: audits,
+            timings,
+        })
     }
 }
 
@@ -271,8 +355,13 @@ fn summarise(audits: &[ClaimAudit], decision: Decision) -> String {
     let checked = audits.iter().filter(|a| a.verifiable).count();
     match decision {
         Decision::NoCheckNeeded => "No checkable factual claims were found.".into(),
-        Decision::Allow => format!("All {checked} checkable claim(s) are supported by relevant evidence."),
-        Decision::Block => format!("{} claim(s) are contradicted by relevant evidence.", count(Status::Contradicted)),
+        Decision::Allow => {
+            format!("All {checked} checkable claim(s) are supported by relevant evidence.")
+        }
+        Decision::Block => format!(
+            "{} claim(s) are contradicted by relevant evidence.",
+            count(Status::Contradicted)
+        ),
         Decision::Review => {
             let mut parts = Vec::new();
             for (status, label) in [
@@ -299,9 +388,15 @@ mod tests {
         let doc = |id: &str, sentences: &[&str]| Document {
             document_id: id.into(),
             title: id.into(),
-            passages: sentences.iter().map(|s| Passage { text: s.to_string() }).collect(),
+            passages: sentences
+                .iter()
+                .map(|s| Passage {
+                    text: s.to_string(),
+                })
+                .collect(),
         };
-        let mut policy: Policy = serde_json::from_str(include_str!("../config/policy.v1.json")).unwrap();
+        let mut policy: Policy =
+            serde_json::from_str(include_str!("../config/policy.v1.json")).unwrap();
         policy.extraction = ExtractionMode::Sentences;
         policy.relevance.method = RelevanceMethod::Model; // stub relevance = lexical coverage
         policy.relevance.threshold = 0.5;
@@ -310,8 +405,17 @@ mod tests {
         policy.decision.contradiction_threshold = 0.9;
         Engine {
             index: BM25::new(vec![
-                doc("uppsala", &["Uppsala University is the oldest university in Sweden.", "It was founded in 1477."]),
-                doc("water", &["Pure water does not boil at 50 degrees Celsius at sea level."]),
+                doc(
+                    "uppsala",
+                    &[
+                        "Uppsala University is the oldest university in Sweden.",
+                        "It was founded in 1477.",
+                    ],
+                ),
+                doc(
+                    "water",
+                    &["Pure water does not boil at 50 degrees Celsius at sea level."],
+                ),
                 doc("eiffel", &["The Eiffel Tower is in Paris."]),
             ]),
             policy,
@@ -321,12 +425,17 @@ mod tests {
 
     #[test]
     fn sentence_splitting_keeps_decimals() {
-        assert_eq!(split_sentences("Pi is 3.14 roughly. Next one!\nThird"), vec!["Pi is 3.14 roughly.", "Next one!", "Third"]);
+        assert_eq!(
+            split_sentences("Pi is 3.14 roughly. Next one!\nThird"),
+            vec!["Pi is 3.14 roughly.", "Next one!", "Third"]
+        );
     }
 
     #[test]
     fn supported_claim_is_allowed_with_provenance() {
-        let r = engine().audit_text("Uppsala University is the oldest university in Sweden.").unwrap();
+        let r = engine()
+            .audit_text("Uppsala University is the oldest university in Sweden.")
+            .unwrap();
         assert_eq!(r.decision, Decision::Allow);
         let c = &r.claims[0];
         assert_eq!(c.status, Status::Supported);
@@ -336,16 +445,23 @@ mod tests {
 
     #[test]
     fn contradicted_claim_is_blocked() {
-        let r = engine().audit_text("Pure water boils at 50 degrees Celsius at sea level.").unwrap();
+        let r = engine()
+            .audit_text("Pure water boils at 50 degrees Celsius at sea level.")
+            .unwrap();
         assert_eq!(r.claims[0].status, Status::Contradicted);
         assert_eq!(r.decision, Decision::Block);
     }
 
     #[test]
     fn claim_without_relevant_evidence_is_review_and_explains_rejections() {
-        let r = engine().audit_text("The Great Wall of China is visible from the Moon.").unwrap();
+        let r = engine()
+            .audit_text("The Great Wall of China is visible from the Moon.")
+            .unwrap();
         let c = &r.claims[0];
-        assert_eq!((c.status, c.decision), (Status::InsufficientEvidence, Decision::Review));
+        assert_eq!(
+            (c.status, c.decision),
+            (Status::InsufficientEvidence, Decision::Review)
+        );
         assert!(c.evidence.is_empty());
     }
 

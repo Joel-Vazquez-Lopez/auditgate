@@ -20,7 +20,11 @@ use std::io::{BufRead, Write};
 use std::sync::Arc;
 
 #[derive(Parser)]
-#[command(name = "auditgate", version, about = "Evidence-grounded claim auditing with principled abstention")]
+#[command(
+    name = "auditgate",
+    version,
+    about = "Evidence-grounded claim auditing with principled abstention"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -35,8 +39,16 @@ struct Common {
     #[arg(long, default_value = "config/policy.v1.json")]
     policy: String,
     /// Base URL of the local model service.
-    #[arg(long, env = "AUDITGATE_MODEL_SERVICE", default_value = "http://127.0.0.1:8001")]
+    #[arg(
+        long,
+        env = "AUDITGATE_MODEL_SERVICE",
+        default_value = "http://127.0.0.1:8001"
+    )]
     model_service: String,
+    /// Use the deterministic lexical stub instead of the model service (tests and demos without
+    /// models). Its outputs are NOT verification results; claims are split into sentences.
+    #[arg(long)]
+    stub_models: bool,
 }
 
 #[derive(Subcommand)]
@@ -85,15 +97,33 @@ enum Command {
 }
 
 fn engine(common: &Common) -> Result<pipeline::Engine, String> {
-    let policy = policy::Policy::load(&common.policy)?;
+    models::set_service_url(&common.model_service);
+    let mut policy = policy::Policy::load(&common.policy)?;
+    if common.stub_models {
+        policy.extraction = policy::ExtractionMode::Sentences;
+        policy.version = format!("{}+stub-models", policy.version);
+        log::event(
+            "warn",
+            "stub_models",
+            serde_json::json!({"message": "lexical stub in use: results are not model verification"}),
+        );
+    }
     let documents = corpus::load_corpus(&common.corpus)?;
-    log::event("info", "engine_ready", serde_json::json!({
-        "policy": policy.version, "corpus": common.corpus, "documents": documents.len(), "model_service": common.model_service,
-    }));
+    log::event(
+        "info",
+        "engine_ready",
+        serde_json::json!({
+            "policy": policy.version, "corpus": common.corpus, "documents": documents.len(), "model_service": common.model_service,
+        }),
+    );
     Ok(pipeline::Engine {
         index: bm25::BM25::new(documents),
         policy,
-        models: Box::new(models::HttpModels::new(&common.model_service)),
+        models: if common.stub_models {
+            Box::new(models::StubModels)
+        } else {
+            Box::new(models::HttpModels::new(&common.model_service))
+        },
     })
 }
 
@@ -101,7 +131,10 @@ fn read_claims(path: &str) -> Result<Vec<serde_json::Value>, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("{path}: {e}"))?;
     std::io::BufReader::new(file)
         .lines()
-        .map(|l| l.map_err(|e| e.to_string()).and_then(|l| serde_json::from_str(&l).map_err(|e| format!("{path}: {e}"))))
+        .map(|l| {
+            l.map_err(|e| e.to_string())
+                .and_then(|l| serde_json::from_str(&l).map_err(|e| format!("{path}: {e}")))
+        })
         .collect()
 }
 
@@ -112,13 +145,21 @@ fn run(cli: Cli) -> Result<(), String> {
             let audit = engine.audit_text(&text).map_err(|e| e.to_string())?;
             println!("{}", serde_json::to_string_pretty(&audit).unwrap());
         }
-        Command::Serve { common, addr, audit_log, no_audit_log, privacy } => {
+        Command::Serve {
+            common,
+            addr,
+            audit_log,
+            no_audit_log,
+            privacy,
+        } => {
             let engine = engine(&common)?;
-            let store = (!no_audit_log).then(|| audit_store::AuditStore::new(audit_log.clone().into(), privacy));
+            let store = (!no_audit_log)
+                .then(|| audit_store::AuditStore::new(audit_log.clone().into(), privacy));
             let state = Arc::new(server::AppState {
                 engine,
                 store,
-                model_service: Some(models::HttpModels::new(&common.model_service)),
+                model_service: (!common.stub_models)
+                    .then(|| models::HttpModels::new(&common.model_service)),
             });
             let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
             runtime.block_on(async move {
@@ -138,10 +179,19 @@ fn run(cli: Cli) -> Result<(), String> {
                     .into_iter()
                     .map(|(d, s)| serde_json::json!({ "document_id": d.document_id, "score": s }))
                     .collect();
-                writeln!(out, "{}", serde_json::json!({ "claim_id": claim["claim_id"], "documents": docs })).map_err(|e| e.to_string())?;
+                writeln!(
+                    out,
+                    "{}",
+                    serde_json::json!({ "claim_id": claim["claim_id"], "documents": docs })
+                )
+                .map_err(|e| e.to_string())?;
             }
         }
-        Command::AuditClaims { common, input, output } => {
+        Command::AuditClaims {
+            common,
+            input,
+            output,
+        } => {
             let engine = engine(&common)?;
             let mut file = std::fs::File::create(&output).map_err(|e| format!("{output}: {e}"))?;
             for claim in read_claims(&input)? {
@@ -153,13 +203,18 @@ fn run(cli: Cli) -> Result<(), String> {
                 };
                 let mut timings = pipeline::Timings::default();
                 let start = std::time::Instant::now();
-                let audit = engine.audit_claim(&c, &mut timings, &mut Vec::new()).map_err(|e| e.to_string())?;
+                let audit = engine
+                    .audit_claim(&c, &mut timings, &mut Vec::new())
+                    .map_err(|e| e.to_string())?;
                 timings.total_ms = start.elapsed().as_millis();
                 let row = serde_json::json!({ "claim_id": claim["claim_id"], "gold": claim["gold"], "audit": audit, "timings": timings });
                 writeln!(file, "{row}").map_err(|e| e.to_string())?;
             }
         }
-        Command::Legacy { claim } => legacy::run(legacy::Args { claim, corpus: None }),
+        Command::Legacy { claim } => legacy::run(legacy::Args {
+            claim,
+            corpus: None,
+        }),
     }
     Ok(())
 }

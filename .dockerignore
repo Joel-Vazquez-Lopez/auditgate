@@ -7,4 +7,5 @@ checkpoints
 models
 __pycache__
 *.pyc
-.DS_Store
+.DS_Storeaudit
+results/v1/cache

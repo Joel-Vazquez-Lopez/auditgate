@@ -73,8 +73,10 @@ pub struct DecisionConfig {
 
 impl Policy {
     pub fn load(path: &str) -> Result<Self, String> {
-        let raw = std::fs::read_to_string(path).map_err(|e| format!("could not read policy {path}: {e}"))?;
-        let policy: Policy = serde_json::from_str(&raw).map_err(|e| format!("invalid policy {path}: {e}"))?;
+        let raw = std::fs::read_to_string(path)
+            .map_err(|e| format!("could not read policy {path}: {e}"))?;
+        let policy: Policy =
+            serde_json::from_str(&raw).map_err(|e| format!("invalid policy {path}: {e}"))?;
         policy.validate()?;
         Ok(policy)
     }
@@ -93,7 +95,10 @@ impl Policy {
             return Err("verification temperature must be > 0".into());
         }
         if self.retrieval.top_documents == 0 || self.relevance.max_sentences_per_document == 0 {
-            return Err("retrieval.top_documents and relevance.max_sentences_per_document must be > 0".into());
+            return Err(
+                "retrieval.top_documents and relevance.max_sentences_per_document must be > 0"
+                    .into(),
+            );
         }
         Ok(())
     }
@@ -103,7 +108,16 @@ impl Policy {
 pub const CLASSES: [&str; 3] = ["supported", "contradicted", "insufficient_evidence"];
 
 pub fn softmax(logits: [f64; 3], temperature: f64) -> [f64; 3] {
-    let z: Vec<f64> = logits.iter().map(|x| if x.is_finite() { x / temperature } else { f64::NEG_INFINITY }).collect();
+    let z: Vec<f64> = logits
+        .iter()
+        .map(|x| {
+            if x.is_finite() {
+                x / temperature
+            } else {
+                f64::NEG_INFINITY
+            }
+        })
+        .collect();
     let max = z.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
     let e: Vec<f64> = z.iter().map(|x| (x - max).exp()).collect();
     let sum: f64 = e.iter().sum();
@@ -151,28 +165,67 @@ pub fn decide(evidence: &[[f64; 3]], d: &DecisionConfig) -> ClaimDecision {
     let supported = max_support >= d.support_threshold;
     let contradicted = max_contradiction >= d.contradiction_threshold;
     let make = |status, decision, reason: String, confidence| ClaimDecision {
-        status, decision, reason, confidence, max_support, max_contradiction,
+        status,
+        decision,
+        reason,
+        confidence,
+        max_support,
+        max_contradiction,
     };
     if evidence.is_empty() {
-        return make(Status::InsufficientEvidence, Decision::Review,
-            "No relevant evidence was retrieved, so the claim cannot be checked.".into(), None);
+        return make(
+            Status::InsufficientEvidence,
+            Decision::Review,
+            "No relevant evidence was retrieved, so the claim cannot be checked.".into(),
+            None,
+        );
     }
     match (supported, contradicted) {
-        (true, true) => make(Status::Conflicting, Decision::Review, format!(
-            "Relevant evidence both supports (p = {max_support:.2}) and contradicts (p = {max_contradiction:.2}) the claim."), None),
-        (true, false) => make(Status::Supported, Decision::Allow, format!(
-            "Relevant evidence supports the claim (p = {max_support:.2} ≥ {:.2}).", d.support_threshold), Some(max_support)),
-        (false, true) => make(Status::Contradicted, Decision::Block, format!(
-            "Relevant evidence contradicts the claim (p = {max_contradiction:.2} ≥ {:.2}).", d.contradiction_threshold), Some(max_contradiction)),
-        (false, false) => make(Status::InsufficientEvidence, Decision::Review, format!(
-            "Relevant evidence was found but is not conclusive (support p = {max_support:.2}, contradiction p = {max_contradiction:.2}; thresholds {:.2} / {:.2}).",
-            d.support_threshold, d.contradiction_threshold), None),
+        (true, true) => make(
+            Status::Conflicting,
+            Decision::Review,
+            format!(
+                "Relevant evidence both supports (p = {max_support:.2}) and contradicts (p = {max_contradiction:.2}) the claim."
+            ),
+            None,
+        ),
+        (true, false) => make(
+            Status::Supported,
+            Decision::Allow,
+            format!(
+                "Relevant evidence supports the claim (p = {max_support:.2} ≥ {:.2}).",
+                d.support_threshold
+            ),
+            Some(max_support),
+        ),
+        (false, true) => make(
+            Status::Contradicted,
+            Decision::Block,
+            format!(
+                "Relevant evidence contradicts the claim (p = {max_contradiction:.2} ≥ {:.2}).",
+                d.contradiction_threshold
+            ),
+            Some(max_contradiction),
+        ),
+        (false, false) => make(
+            Status::InsufficientEvidence,
+            Decision::Review,
+            format!(
+                "Relevant evidence was found but is not conclusive (support p = {max_support:.2}, contradiction p = {max_contradiction:.2}; thresholds {:.2} / {:.2}).",
+                d.support_threshold, d.contradiction_threshold
+            ),
+            None,
+        ),
     }
 }
 
 /// Overall decision for a text: the most severe claim decision.
 pub fn overall(decisions: &[Decision]) -> Decision {
-    decisions.iter().copied().max().unwrap_or(Decision::NoCheckNeeded)
+    decisions
+        .iter()
+        .copied()
+        .max()
+        .unwrap_or(Decision::NoCheckNeeded)
 }
 
 #[cfg(test)]
@@ -180,19 +233,28 @@ mod tests {
     use super::*;
 
     fn cfg() -> DecisionConfig {
-        DecisionConfig { support_threshold: 0.9, contradiction_threshold: 0.9 }
+        DecisionConfig {
+            support_threshold: 0.9,
+            contradiction_threshold: 0.9,
+        }
     }
 
     #[test]
     fn no_evidence_is_review_not_block() {
         let d = decide(&[], &cfg());
-        assert_eq!((d.status, d.decision), (Status::InsufficientEvidence, Decision::Review));
+        assert_eq!(
+            (d.status, d.decision),
+            (Status::InsufficientEvidence, Decision::Review)
+        );
     }
 
     #[test]
     fn neutral_evidence_is_review() {
         let d = decide(&[[0.05, 0.05, 0.9], [0.3, 0.2, 0.5]], &cfg());
-        assert_eq!((d.status, d.decision), (Status::InsufficientEvidence, Decision::Review));
+        assert_eq!(
+            (d.status, d.decision),
+            (Status::InsufficientEvidence, Decision::Review)
+        );
         assert_eq!(d.confidence, None);
     }
 
@@ -206,27 +268,48 @@ mod tests {
     #[test]
     fn strong_contradiction_blocks() {
         let d = decide(&[[0.02, 0.97, 0.01]], &cfg());
-        assert_eq!((d.status, d.decision), (Status::Contradicted, Decision::Block));
+        assert_eq!(
+            (d.status, d.decision),
+            (Status::Contradicted, Decision::Block)
+        );
     }
 
     #[test]
     fn support_and_contradiction_is_conflicting_review() {
         let d = decide(&[[0.95, 0.0, 0.05], [0.0, 0.93, 0.07]], &cfg());
-        assert_eq!((d.status, d.decision), (Status::Conflicting, Decision::Review));
+        assert_eq!(
+            (d.status, d.decision),
+            (Status::Conflicting, Decision::Review)
+        );
     }
 
     #[test]
     fn thresholds_are_inclusive() {
-        assert_eq!(decide(&[[0.9, 0.05, 0.05]], &cfg()).decision, Decision::Allow);
-        assert_eq!(decide(&[[0.89, 0.05, 0.06]], &cfg()).decision, Decision::Review);
+        assert_eq!(
+            decide(&[[0.9, 0.05, 0.05]], &cfg()).decision,
+            Decision::Allow
+        );
+        assert_eq!(
+            decide(&[[0.89, 0.05, 0.06]], &cfg()).decision,
+            Decision::Review
+        );
     }
 
     #[test]
     fn overall_takes_most_severe() {
-        assert_eq!(overall(&[Decision::Allow, Decision::Review]), Decision::Review);
-        assert_eq!(overall(&[Decision::Allow, Decision::Block, Decision::Review]), Decision::Block);
+        assert_eq!(
+            overall(&[Decision::Allow, Decision::Review]),
+            Decision::Review
+        );
+        assert_eq!(
+            overall(&[Decision::Allow, Decision::Block, Decision::Review]),
+            Decision::Block
+        );
         assert_eq!(overall(&[]), Decision::NoCheckNeeded);
-        assert_eq!(overall(&[Decision::NoCheckNeeded, Decision::Allow]), Decision::Allow);
+        assert_eq!(
+            overall(&[Decision::NoCheckNeeded, Decision::Allow]),
+            Decision::Allow
+        );
     }
 
     #[test]

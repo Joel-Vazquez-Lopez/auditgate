@@ -31,11 +31,21 @@ pub struct AuditStore {
 
 impl AuditStore {
     pub fn new(path: PathBuf, privacy: Privacy) -> Self {
-        Self { path, privacy, lock: Mutex::new(()) }
+        Self {
+            path,
+            privacy,
+            lock: Mutex::new(()),
+        }
     }
 
     /// Builds the stored record for an audit (respecting the privacy mode) and appends it.
-    pub fn append(&self, id: &str, created_at: &str, input: &str, audit: &TextAudit) -> Result<serde_json::Value, String> {
+    pub fn append(
+        &self,
+        id: &str,
+        created_at: &str,
+        input: &str,
+        audit: &TextAudit,
+    ) -> Result<serde_json::Value, String> {
         let claims: Vec<serde_json::Value> = audit
             .claims
             .iter()
@@ -79,11 +89,18 @@ impl AuditStore {
             record["input"] = serde_json::json!(input);
         }
         let line = serde_json::to_string(&record).map_err(|e| e.to_string())?;
-        let _guard = self.lock.lock().map_err(|_| "audit store lock poisoned".to_string())?;
+        let _guard = self
+            .lock
+            .lock()
+            .map_err(|_| "audit store lock poisoned".to_string())?;
         if let Some(parent) = self.path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
-        let mut file = OpenOptions::new().create(true).append(true).open(&self.path).map_err(|e| e.to_string())?;
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)
+            .map_err(|e| e.to_string())?;
         writeln!(file, "{line}").map_err(|e| format!("could not write audit record: {e}"))?;
         Ok(record)
     }
@@ -97,10 +114,10 @@ impl AuditStore {
         };
         for line in BufReader::new(file).lines() {
             let line = line.map_err(|e| e.to_string())?;
-            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) {
-                if v["id"] == id {
-                    return Ok(Some(v));
-                }
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line)
+                && v["id"] == id
+            {
+                return Ok(Some(v));
             }
         }
         Ok(None)
@@ -109,9 +126,15 @@ impl AuditStore {
 
 /// Record identifier: time-ordered prefix + hash, unique per call.
 pub fn new_id(input: &str) -> (String, String) {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
     let created_at = format_rfc3339(now.as_secs());
-    let id = format!("ag_{:x}_{}", now.as_millis(), &sha256(&format!("{}{}", now.as_nanos(), input))[..10]);
+    let id = format!(
+        "ag_{:x}_{}",
+        now.as_millis(),
+        &sha256(&format!("{}{}", now.as_nanos(), input))[..10]
+    );
     (id, created_at)
 }
 
@@ -128,7 +151,12 @@ pub fn format_rfc3339(secs: u64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem % 3600 / 60, rem % 60)
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
 }
 
 #[cfg(test)]
@@ -148,14 +176,23 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = AuditStore::new(dir.path().join("audit.jsonl"), Privacy::Hashed);
         let audit = TextAudit {
-            decision: Decision::NoCheckNeeded, reason: "x".into(), policy_version: "p".into(),
-            models: vec![], claims: vec![], timings: Timings::default(),
+            decision: Decision::NoCheckNeeded,
+            reason: "x".into(),
+            policy_version: "p".into(),
+            models: vec![],
+            claims: vec![],
+            timings: Timings::default(),
         };
-        store.append("ag_1", "2026-01-01T00:00:00Z", "my secret text", &audit).unwrap();
+        store
+            .append("ag_1", "2026-01-01T00:00:00Z", "my secret text", &audit)
+            .unwrap();
         let raw = std::fs::read_to_string(dir.path().join("audit.jsonl")).unwrap();
         assert!(!raw.contains("secret"));
         assert!(raw.contains(&sha256("my secret text")));
-        assert_eq!(store.get("ag_1").unwrap().unwrap()["decision"], "NO_CHECK_NEEDED");
+        assert_eq!(
+            store.get("ag_1").unwrap().unwrap()["decision"],
+            "NO_CHECK_NEEDED"
+        );
         assert!(store.get("missing").unwrap().is_none());
     }
 
@@ -164,8 +201,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = AuditStore::new(dir.path().join("a.jsonl"), Privacy::Full);
         let audit = TextAudit {
-            decision: Decision::NoCheckNeeded, reason: "x".into(), policy_version: "p".into(),
-            models: vec![], claims: vec![], timings: Timings::default(),
+            decision: Decision::NoCheckNeeded,
+            reason: "x".into(),
+            policy_version: "p".into(),
+            models: vec![],
+            claims: vec![],
+            timings: Timings::default(),
         };
         let rec = store.append("ag_2", "t", "visible text", &audit).unwrap();
         assert_eq!(rec["input"], "visible text");

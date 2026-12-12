@@ -1,5 +1,12 @@
-sentence-transformers
-transformers
-torch
-fastapi
-uvicorn
+# Model service (pinned: versions used for the v1 results)
+torch==2.15.0
+transformers==5.27.1
+sentence-transformers==6.3.0
+tokenizers==0.23.3
+safetensors==0.8.0
+sentencepiece==0.2.3
+protobuf==7.37.0
+fastapi==0.167.0
+uvicorn==0.56.0
+pydantic==2.14.4
+numpy==2.5.5

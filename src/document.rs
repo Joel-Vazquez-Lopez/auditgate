@@ -13,7 +13,6 @@ pub struct ParsedDocument {
     pub sources: Vec<SourceUnit>,
 }
 
-
 pub fn parse_text(name: &str, text: &str) -> ParsedDocument {
     let sources = text
         .split("\n\n")
@@ -41,11 +40,9 @@ pub fn parse_markdown(name: &str, text: &str) -> ParsedDocument {
     let mut current_section: Option<String> = None;
     let mut paragraph_lines = Vec::new();
 
-    let flush_paragraph = |
-        sources: &mut Vec<SourceUnit>,
-        paragraph_lines: &mut Vec<&str>,
-        section: &Option<String>,
-    | {
+    let flush_paragraph = |sources: &mut Vec<SourceUnit>,
+                           paragraph_lines: &mut Vec<&str>,
+                           section: &Option<String>| {
         if paragraph_lines.is_empty() {
             return;
         }
@@ -68,34 +65,17 @@ pub fn parse_markdown(name: &str, text: &str) -> ParsedDocument {
         let trimmed = line.trim();
 
         if trimmed.starts_with('#') {
-            flush_paragraph(
-                &mut sources,
-                &mut paragraph_lines,
-                &current_section,
-            );
+            flush_paragraph(&mut sources, &mut paragraph_lines, &current_section);
 
-            current_section = Some(
-                trimmed
-                    .trim_start_matches('#')
-                    .trim()
-                    .to_string(),
-            );
+            current_section = Some(trimmed.trim_start_matches('#').trim().to_string());
         } else if trimmed.is_empty() {
-            flush_paragraph(
-                &mut sources,
-                &mut paragraph_lines,
-                &current_section,
-            );
+            flush_paragraph(&mut sources, &mut paragraph_lines, &current_section);
         } else {
             paragraph_lines.push(trimmed);
         }
     }
 
-    flush_paragraph(
-        &mut sources,
-        &mut paragraph_lines,
-        &current_section,
-    );
+    flush_paragraph(&mut sources, &mut paragraph_lines, &current_section);
 
     ParsedDocument {
         name: name.to_string(),
@@ -136,17 +116,16 @@ pub fn parse_pdf(name: &str, path: &str) -> Result<ParsedDocument, String> {
 }
 
 pub fn parse_docx(name: &str, path: &str) -> Result<ParsedDocument, String> {
-    use quick_xml::events::Event;
     use quick_xml::Reader;
+    use quick_xml::events::Event;
     use std::fs::File;
     use std::io::Read;
     use zip::ZipArchive;
 
-    let file = File::open(path)
-        .map_err(|error| format!("Could not open DOCX: {}", error))?;
+    let file = File::open(path).map_err(|error| format!("Could not open DOCX: {}", error))?;
 
-    let mut archive = ZipArchive::new(file)
-        .map_err(|error| format!("Could not read DOCX archive: {}", error))?;
+    let mut archive =
+        ZipArchive::new(file).map_err(|error| format!("Could not read DOCX archive: {}", error))?;
 
     let mut document_xml = String::new();
 

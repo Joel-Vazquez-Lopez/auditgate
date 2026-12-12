@@ -1,4 +1,3 @@
-
 /// Minimum share of a claim's content words a passage must contain to count as evidence.
 const MIN_CLAIM_COVERAGE: f64 = 0.5;
 
@@ -11,7 +10,9 @@ fn audit_claim_local(index: &bm25::BM25, claim: &str) -> AuditResult {
     // Relevance gate: BM25 also returns passages that share only common words, and
     // NLI labels unrelated text as "contradicted" with high confidence. Only passages
     // covering enough of the claim's content words are verified and can decide.
-    candidates.retain(|c| overlap::claim_coverage(claim, [c.passage.text.as_str()]) >= MIN_CLAIM_COVERAGE);
+    candidates.retain(|c| {
+        overlap::claim_coverage(claim, [c.passage.text.as_str()]) >= MIN_CLAIM_COVERAGE
+    });
 
     if candidates.is_empty() {
         return AuditResult {
@@ -44,7 +45,11 @@ fn audit_claim_local(index: &bm25::BM25, claim: &str) -> AuditResult {
         })
         .collect();
 
-    AuditResult { decision, evidence, tacer_trace: Vec::new() }
+    AuditResult {
+        decision,
+        evidence,
+        tacer_trace: Vec::new(),
+    }
 }
 
 use crate::acquisition::{
@@ -52,6 +57,10 @@ use crate::acquisition::{
     rank_passages,
 };
 
+use crate::corpus::load_corpus;
+use crate::tacer::types::RetrievalAction;
+use crate::tacer::{build_evidence_state, choose_action};
+use crate::{bm25, decision, document, extraction, overlap};
 use axum::{
     Json, Router,
     http::StatusCode,
@@ -60,10 +69,6 @@ use axum::{
 use clap::Parser;
 use serde::{Deserialize, Serialize};
 use std::io::Write;
-use crate::tacer::types::RetrievalAction;
-use crate::tacer::{build_evidence_state, choose_action};
-use crate::{acquisition, bm25, decision, document, extraction, overlap, tacer};
-use crate::corpus::{Document, load_corpus};
 
 // --------------------------------------------------
 // Verifier data structures
@@ -131,7 +136,7 @@ fn verify(claim: &str, evidence: Vec<&str>) -> VerificationResponse {
     let input = VerificationInput { claim, evidence };
 
     reqwest::blocking::Client::new()
-        .post("http://127.0.0.1:8001/verify")
+        .post(format!("{}/verify", crate::models::service_url()))
         .json(&input)
         .send()
         .expect("Could not call verifier model service")
@@ -229,7 +234,6 @@ struct TextAuditRequest {
     text: String,
 }
 
-
 #[derive(Serialize)]
 struct AuditedClaimResponse {
     claim: String,
@@ -296,12 +300,12 @@ async fn audit_handler(
     })?;
 
     Ok(Json(AuditResponse {
-    claim,
-    decision: audit_decision.decision.decision,
-    reason: audit_decision.decision.reason,
-    evidence: audit_decision.evidence,
-    tacer_trace: audit_decision.tacer_trace,
-}))
+        claim,
+        decision: audit_decision.decision.decision,
+        reason: audit_decision.decision.reason,
+        evidence: audit_decision.evidence,
+        tacer_trace: audit_decision.tacer_trace,
+    }))
 }
 
 async fn audit_text_handler(
@@ -340,20 +344,24 @@ async fn audit_document_handler(
     let field = multipart
         .next_field()
         .await
-        .map_err(|error| (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "invalid_upload".to_string(),
-                message: error.to_string(),
-            }),
-        ))?
-        .ok_or_else(|| (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "missing_file".to_string(),
-                message: "Upload a file using the 'file' field.".to_string(),
-            }),
-        ))?;
+        .map_err(|error| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    error: "invalid_upload".to_string(),
+                    message: error.to_string(),
+                }),
+            )
+        })?
+        .ok_or_else(|| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    error: "missing_file".to_string(),
+                    message: "Upload a file using the 'file' field.".to_string(),
+                }),
+            )
+        })?;
 
     let filename = field.file_name().unwrap_or("").to_string();
 
@@ -371,13 +379,15 @@ async fn audit_document_handler(
         ));
     }
 
-    let bytes = field.bytes().await.map_err(|error| (
-        StatusCode::BAD_REQUEST,
-        Json(ErrorResponse {
-            error: "invalid_upload".to_string(),
-            message: error.to_string(),
-        }),
-    ))?;
+    let bytes = field.bytes().await.map_err(|error| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: "invalid_upload".to_string(),
+                message: error.to_string(),
+            }),
+        )
+    })?;
 
     if bytes.is_empty() {
         return Err((
@@ -392,13 +402,15 @@ async fn audit_document_handler(
     let document = if filename.to_ascii_lowercase().ends_with(".txt")
         || filename.to_ascii_lowercase().ends_with(".md")
     {
-        let text = String::from_utf8(bytes.to_vec()).map_err(|error| (
-            StatusCode::BAD_REQUEST,
-            Json(ErrorResponse {
-                error: "invalid_encoding".to_string(),
-                message: format!("Expected UTF-8 text: {error}"),
-            }),
-        ))?;
+        let text = String::from_utf8(bytes.to_vec()).map_err(|error| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    error: "invalid_encoding".to_string(),
+                    message: format!("Expected UTF-8 text: {error}"),
+                }),
+            )
+        })?;
 
         if filename.to_ascii_lowercase().ends_with(".md") {
             document::parse_markdown(&filename, &text)
@@ -406,109 +418,120 @@ async fn audit_document_handler(
             document::parse_text(&filename, &text)
         }
     } else {
-    let is_pdf = filename.to_ascii_lowercase().ends_with(".pdf");
+        let is_pdf = filename.to_ascii_lowercase().ends_with(".pdf");
 
-    let suffix = if is_pdf { ".pdf" } else { ".docx" };
+        let suffix = if is_pdf { ".pdf" } else { ".docx" };
 
-    let mut temporary_file = tempfile::Builder::new()
-        .suffix(suffix)
-        .tempfile()
-        .map_err(|error| (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(ErrorResponse {
-                error: "temporary_file_failed".to_string(),
-                message: error.to_string(),
-            }),
-        ))?;
+        let mut temporary_file =
+            tempfile::Builder::new()
+                .suffix(suffix)
+                .tempfile()
+                .map_err(|error| {
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(ErrorResponse {
+                            error: "temporary_file_failed".to_string(),
+                            message: error.to_string(),
+                        }),
+                    )
+                })?;
 
-    use std::io::Write;
+        use std::io::Write;
 
-    temporary_file.write_all(&bytes).map_err(|error| (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse {
-            error: "temporary_file_failed".to_string(),
-            message: error.to_string(),
-        }),
-    ))?;
+        temporary_file.write_all(&bytes).map_err(|error| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(ErrorResponse {
+                    error: "temporary_file_failed".to_string(),
+                    message: error.to_string(),
+                }),
+            )
+        })?;
 
-    let path = temporary_file.path().to_string_lossy().into_owned();
+        let path = temporary_file.path().to_string_lossy().into_owned();
 
-    let result = if is_pdf {
-        document::parse_pdf(&filename, &path)
-    } else {
-        document::parse_docx(&filename, &path)
+        let result = if is_pdf {
+            document::parse_pdf(&filename, &path)
+        } else {
+            document::parse_docx(&filename, &path)
+        };
+
+        result.map_err(|error| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    error: "document_parse_failed".to_string(),
+                    message: error,
+                }),
+            )
+        })?
     };
-
-    result.map_err(|error| (
-        StatusCode::BAD_REQUEST,
-        Json(ErrorResponse {
-            error: "document_parse_failed".to_string(),
-            message: error,
-        }),
-    ))?
-};
 
     let audit_result = tokio::task::spawn_blocking(move || {
         let claims = extract_claims_from_sources(document.sources)?;
         audit_extracted_claims(claims, &audit_claim)
     })
     .await
-    .map_err(|error| (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse {
-            error: "audit_task_failed".to_string(),
-            message: error.to_string(),
-        }),
-    ))?;
+    .map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "audit_task_failed".to_string(),
+                message: error.to_string(),
+            }),
+        )
+    })?;
 
-    let text_audit = audit_result.map_err(|error| (
-        StatusCode::INTERNAL_SERVER_ERROR,
-        Json(ErrorResponse {
-            error: "document_audit_failed".to_string(),
-            message: error,
-        }),
-    ))?;
+    let text_audit = audit_result.map_err(|error| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(ErrorResponse {
+                error: "document_audit_failed".to_string(),
+                message: error,
+            }),
+        )
+    })?;
 
     let claims = text_audit
-    .claims
-    .into_iter()
-    .map(|audited_claim| {
-        let claim = audited_claim.claim;
+        .claims
+        .into_iter()
+        .map(|audited_claim| {
+            let claim = audited_claim.claim;
 
-        match audited_claim.audit {
-            Some(audit) => AuditedClaimResponse {
-                claim: claim.text,
-                source_id: claim.source_id,
-                source_text: claim.source_text,
-                page: claim.page,
-                paragraph: claim.paragraph,
-                section: claim.section,
-                decision: audit.decision.decision,
-                reason: audit.decision.reason,
-                evidence: audit.evidence,
-                tacer_trace: audit.tacer_trace,
-            },
-            None => AuditedClaimResponse {
-                claim: claim.text,
-                source_id: claim.source_id,
-                source_text: claim.source_text,
-                page: claim.page,
-                paragraph: claim.paragraph,
-                section: claim.section,
-                decision: "NO_CHECK_NEEDED".to_string(),
-                reason: "Claim was classified as non-verifiable.".to_string(),
-                evidence: Vec::new(),
-                tacer_trace: Vec::new(),
-            },
-        }
-    })
-    .collect();
+            match audited_claim.audit {
+                Some(audit) => AuditedClaimResponse {
+                    claim: claim.text,
+                    source_id: claim.source_id,
+                    source_text: claim.source_text,
+                    page: claim.page,
+                    paragraph: claim.paragraph,
+                    section: claim.section,
+                    decision: audit.decision.decision,
+                    reason: audit.decision.reason,
+                    evidence: audit.evidence,
+                    tacer_trace: audit.tacer_trace,
+                },
+                None => AuditedClaimResponse {
+                    claim: claim.text,
+                    source_id: claim.source_id,
+                    source_text: claim.source_text,
+                    page: claim.page,
+                    paragraph: claim.paragraph,
+                    section: claim.section,
+                    decision: "NO_CHECK_NEEDED".to_string(),
+                    reason: "Claim was classified as non-verifiable.".to_string(),
+                    evidence: Vec::new(),
+                    tacer_trace: Vec::new(),
+                },
+            }
+        })
+        .collect();
 
-Ok(Json(TextAuditResponse {
-    decision: text_audit.decision,
-    reason: text_audit.reason,
-    claims,
-}))
+    Ok(Json(TextAuditResponse {
+        decision: text_audit.decision,
+        reason: text_audit.reason,
+        claims,
+    }))
 }
 
 async fn run_server() {
@@ -523,7 +546,6 @@ async fn run_server() {
                 .layer(axum::extract::DefaultBodyLimit::max(10 * 1024 * 1024)),
         );
 
-        
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000")
         .await
         .expect("Could not bind API server");
@@ -536,98 +558,101 @@ async fn run_server() {
 }
 
 pub fn run(args: Args) {
-
     if args.claim.starts_with("extract:") {
-    let text = args.claim.trim_start_matches("extract:").trim();
+        let text = args.claim.trim_start_matches("extract:").trim();
 
-    match extract_claims(text) {
-        Ok(claims) => {
-            for (index, claim) in claims.iter().enumerate() {
-            println!(
-                "{}. [{:?}] {}\n   source_id: {}\n   source_text: {}",
-                index + 1,
-                claim.kind,
-                claim.text,
-                claim.source_id,
-                claim.source_text
-            );
-        }
-    }
-        Err(error) => {
-            eprintln!("Claim extraction failed: {}", error);
-        }
-    }
-
-    return;
-}
-
-if args.claim.starts_with("document:") {
-    let path = args.claim.trim_start_matches("document:").trim();
-
-    let document = if path.ends_with(".pdf") {
-        match document::parse_pdf(path, path) {
-            Ok(document) => document,
+        match extract_claims(text) {
+            Ok(claims) => {
+                for (index, claim) in claims.iter().enumerate() {
+                    println!(
+                        "{}. [{:?}] {}\n   source_id: {}\n   source_text: {}",
+                        index + 1,
+                        claim.kind,
+                        claim.text,
+                        claim.source_id,
+                        claim.source_text
+                    );
+                }
+            }
             Err(error) => {
-                eprintln!("Could not parse document: {}", error);
-                std::process::exit(1);
+                eprintln!("Claim extraction failed: {}", error);
             }
         }
-    } else if path.ends_with(".docx") {
-        match document::parse_docx(path, path) {
-            Ok(document) => document,
-            Err(error) => {
-                eprintln!("Could not parse document: {}", error);
-                std::process::exit(1);
+
+        return;
+    }
+
+    if args.claim.starts_with("document:") {
+        let path = args.claim.trim_start_matches("document:").trim();
+
+        let document = if path.ends_with(".pdf") {
+            match document::parse_pdf(path, path) {
+                Ok(document) => document,
+                Err(error) => {
+                    eprintln!("Could not parse document: {}", error);
+                    std::process::exit(1);
+                }
             }
-        }
-    } else {
-        let text = match std::fs::read_to_string(path) {
-            Ok(text) => text,
-            Err(error) => {
-                eprintln!("Could not read document: {}", error);
-                std::process::exit(1);
+        } else if path.ends_with(".docx") {
+            match document::parse_docx(path, path) {
+                Ok(document) => document,
+                Err(error) => {
+                    eprintln!("Could not parse document: {}", error);
+                    std::process::exit(1);
+                }
+            }
+        } else {
+            let text = match std::fs::read_to_string(path) {
+                Ok(text) => text,
+                Err(error) => {
+                    eprintln!("Could not read document: {}", error);
+                    std::process::exit(1);
+                }
+            };
+
+            if path.ends_with(".md") {
+                document::parse_markdown(path, &text)
+            } else {
+                document::parse_text(path, &text)
             }
         };
 
-        if path.ends_with(".md") {
-            document::parse_markdown(path, &text)
-        } else {
-            document::parse_text(path, &text)
-        }
-    };
-
-
-    match extract_claims_from_sources(document.sources) {
-        Ok(claims) => {
-            for (index, claim) in claims.iter().enumerate() {
-                println!(
-                    "{}. [{:?}] {}\n   source_id: {}\n   page: {:?}\n   paragraph: {:?}\n   section: {:?}\n   source_text: {}",
-                    index + 1,
-                    claim.kind,
-                    claim.text,
-                    claim.source_id,
-                    claim.page,
-                    claim.paragraph,
-                    claim.section,
-                    claim.source_text
-                );
+        match extract_claims_from_sources(document.sources) {
+            Ok(claims) => {
+                for (index, claim) in claims.iter().enumerate() {
+                    println!(
+                        "{}. [{:?}] {}\n   source_id: {}\n   page: {:?}\n   paragraph: {:?}\n   section: {:?}\n   source_text: {}",
+                        index + 1,
+                        claim.kind,
+                        claim.text,
+                        claim.source_id,
+                        claim.page,
+                        claim.paragraph,
+                        claim.section,
+                        claim.source_text
+                    );
+                }
+            }
+            Err(error) => {
+                eprintln!("Document claim extraction failed: {}", error);
             }
         }
-        Err(error) => {
-            eprintln!("Document claim extraction failed: {}", error);
-        }
-    }
 
-    return;
-}
+        return;
+    }
 
     if let Some(corpus) = args.corpus.as_deref() {
         let result = load_corpus(corpus).and_then(|documents| {
             let index = bm25::BM25::new(documents);
-            audit_extracted_claims(extract_claims(&args.claim)?, &|claim| Ok(audit_claim_local(&index, &claim)))
+            audit_extracted_claims(extract_claims(&args.claim)?, &|claim| {
+                Ok(audit_claim_local(&index, &claim))
+            })
         });
         match result {
-            Ok(audit) => println!("{}", serde_json::to_string_pretty(&text_audit_response(audit)).unwrap()),
+            Ok(audit) => println!(
+                "{}",
+                serde_json::to_string_pretty(&text_audit_response(audit)).unwrap()
+            ),
             Err(error) => {
                 eprintln!("Audit failed: {error}");
                 std::process::exit(1);
@@ -678,9 +703,7 @@ pub(crate) fn extract_claims(text: &str) -> Result<Vec<ExtractedClaim>, String> 
 fn extract_claims_from_sources(
     sources: Vec<extraction::SourceUnit>,
 ) -> Result<Vec<ExtractedClaim>, String> {
-    use extraction::{
-        ClaimExtractor, ExtractionRequest, SemanticClaimKind, T5ClaimExtractor,
-    };
+    use extraction::{ClaimExtractor, ExtractionRequest, SemanticClaimKind, T5ClaimExtractor};
 
     let request = ExtractionRequest { sources };
 
@@ -698,9 +721,7 @@ fn extract_claims_from_sources(
             ExtractedClaim {
                 text: claim.text,
                 source_id: claim.source_id,
-                source_text: source
-                    .map(|source| source.text.clone())
-                    .unwrap_or_default(),
+                source_text: source.map(|source| source.text.clone()).unwrap_or_default(),
                 page: source.and_then(|source| source.page),
                 paragraph: source.and_then(|source| source.paragraph),
                 section: source.and_then(|source| source.section.clone()),
@@ -717,45 +738,45 @@ fn extract_claims_from_sources(
 
 fn text_audit_response(text_audit: TextAuditResult) -> TextAuditResponse {
     let claims = text_audit
-    .claims
-    .into_iter()
-    .map(|audited_claim| {
-    let claim = audited_claim.claim;
+        .claims
+        .into_iter()
+        .map(|audited_claim| {
+            let claim = audited_claim.claim;
 
-    match audited_claim.audit {
-        Some(audit) => AuditedClaimResponse {
-            claim: claim.text,
-            source_id: claim.source_id,
-            source_text: claim.source_text,
-            page: claim.page,
-            paragraph: claim.paragraph,
-            section: claim.section,
-            decision: audit.decision.decision,
-            reason: audit.decision.reason,
-            evidence: audit.evidence,
-            tacer_trace: audit.tacer_trace,
-        },
-        None => AuditedClaimResponse {
-            claim: claim.text,
-            source_id: claim.source_id,
-            source_text: claim.source_text,
-            page: claim.page,
-            paragraph: claim.paragraph,
-            section: claim.section,
-            decision: "NO_CHECK_NEEDED".to_string(),
-            reason: "Claim was classified as non-verifiable.".to_string(),
-            evidence: Vec::new(),
-            tacer_trace: Vec::new(),
-        },
-    }
-})
-    .collect();
+            match audited_claim.audit {
+                Some(audit) => AuditedClaimResponse {
+                    claim: claim.text,
+                    source_id: claim.source_id,
+                    source_text: claim.source_text,
+                    page: claim.page,
+                    paragraph: claim.paragraph,
+                    section: claim.section,
+                    decision: audit.decision.decision,
+                    reason: audit.decision.reason,
+                    evidence: audit.evidence,
+                    tacer_trace: audit.tacer_trace,
+                },
+                None => AuditedClaimResponse {
+                    claim: claim.text,
+                    source_id: claim.source_id,
+                    source_text: claim.source_text,
+                    page: claim.page,
+                    paragraph: claim.paragraph,
+                    section: claim.section,
+                    decision: "NO_CHECK_NEEDED".to_string(),
+                    reason: "Claim was classified as non-verifiable.".to_string(),
+                    evidence: Vec::new(),
+                    tacer_trace: Vec::new(),
+                },
+            }
+        })
+        .collect();
 
     TextAuditResponse {
-    decision: text_audit.decision,
-    reason: text_audit.reason,
-    claims,
-}
+        decision: text_audit.decision,
+        reason: text_audit.reason,
+        claims,
+    }
 }
 
 fn audit_text(text: &str) -> Result<TextAuditResult, String> {
@@ -774,60 +795,54 @@ fn audit_extracted_claims(
             ClaimKind::NonVerifiable => None,
         };
 
-        audited_claims.push(AuditedClaim {
-            claim,
-            audit,
-        });
+        audited_claims.push(AuditedClaim { claim, audit });
     }
 
     let has_block = audited_claims.iter().any(|claim| {
-    claim
-        .audit
-        .as_ref()
-        .is_some_and(|audit| audit.decision.decision == "BLOCK")
-});
+        claim
+            .audit
+            .as_ref()
+            .is_some_and(|audit| audit.decision.decision == "BLOCK")
+    });
 
-let has_review = audited_claims.iter().any(|claim| {
-    claim
-        .audit
-        .as_ref()
-        .is_some_and(|audit| audit.decision.decision == "REVIEW")
-});
+    let has_review = audited_claims.iter().any(|claim| {
+        claim
+            .audit
+            .as_ref()
+            .is_some_and(|audit| audit.decision.decision == "REVIEW")
+    });
 
-let has_audited_claims = audited_claims
-    .iter()
-    .any(|claim| claim.audit.is_some());
+    let has_audited_claims = audited_claims.iter().any(|claim| claim.audit.is_some());
 
-let (decision, reason) = if has_block {
-    (
-        "BLOCK".to_string(),
-        "At least one verifiable claim is contradicted by the retrieved evidence.".to_string(),
-    )
-} else if has_review {
-    (
-        "REVIEW".to_string(),
-        "At least one verifiable claim requires further review.".to_string(),
-    )
-} else if has_audited_claims {
-    (
-        "ALLOW".to_string(),
-        "All verifiable claims are supported by the retrieved evidence.".to_string(),
-    )
-} else {
-    (
-        "NO_CHECK_NEEDED".to_string(),
-        "No verifiable claims were identified.".to_string(),
-    )
-};
+    let (decision, reason) = if has_block {
+        (
+            "BLOCK".to_string(),
+            "At least one verifiable claim is contradicted by the retrieved evidence.".to_string(),
+        )
+    } else if has_review {
+        (
+            "REVIEW".to_string(),
+            "At least one verifiable claim requires further review.".to_string(),
+        )
+    } else if has_audited_claims {
+        (
+            "ALLOW".to_string(),
+            "All verifiable claims are supported by the retrieved evidence.".to_string(),
+        )
+    } else {
+        (
+            "NO_CHECK_NEEDED".to_string(),
+            "No verifiable claims were identified.".to_string(),
+        )
+    };
 
-Ok(TextAuditResult {
-    decision,
-    reason,
-    claims: audited_claims,
-})
+    Ok(TextAuditResult {
+        decision,
+        reason,
+        claims: audited_claims,
+    })
 }
-    fn audit_claim(claim: String) -> Result<AuditResult, String> {
-
+fn audit_claim(claim: String) -> Result<AuditResult, String> {
     // --------------------------------------------------
     // Online evidence discovery
     // --------------------------------------------------
@@ -896,7 +911,7 @@ Ok(TextAuditResult {
     println!("Scored passages: {}", ranked_online_passages.len());
 
     const MAX_TACER_ITERATIONS: usize = 3;
-    
+
     let mut tacer_trace: Vec<AuditTacerStep> = Vec::new();
 
     let mut final_online_passages = ranked_online_passages;
@@ -962,18 +977,18 @@ Ok(TextAuditResult {
         let action = choose_action(&state);
 
         tacer_trace.push(AuditTacerStep {
-    iteration: state.iteration,
-    candidate_count: state.candidate_count,
-    relevance_concentration: state.relevance_concentration,
-    claim_coverage: state.claim_coverage,
-    source_diversity: state.source_diversity,
-    source_quality: state.source_quality,
-    support_strength: state.support_strength,
-    contradiction_strength: state.contradiction_strength,
-    evidence_conflict: state.evidence_conflict,
-    retrieval_novelty: state.retrieval_novelty,
-    action: format!("{:?}", action),
-});
+            iteration: state.iteration,
+            candidate_count: state.candidate_count,
+            relevance_concentration: state.relevance_concentration,
+            claim_coverage: state.claim_coverage,
+            source_diversity: state.source_diversity,
+            source_quality: state.source_quality,
+            support_strength: state.support_strength,
+            contradiction_strength: state.contradiction_strength,
+            evidence_conflict: state.evidence_conflict,
+            retrieval_novelty: state.retrieval_novelty,
+            action: format!("{:?}", action),
+        });
 
         println!("TACER action:             {:?}", action);
 
@@ -1201,20 +1216,20 @@ Ok(TextAuditResult {
         println!("→ {} ({:.3})", result.label, result.confidence);
     }
 
-let audit_evidence: Vec<AuditEvidence> = final_online_passages
-    .iter()
-    .take(10)
-    .zip(verification.results.iter())
-    .map(|(candidate, result)| AuditEvidence {
-        source_url: candidate.passage.source_url.clone(),
-        source_title: candidate.passage.source_title.clone(),
-        text: candidate.passage.text.clone(),
-        relevance_score: candidate.relevance_score,
-        verification_label: result.label.clone(),
-        verification_confidence: result.confidence,
-    })
-    .collect();
-    
+    let audit_evidence: Vec<AuditEvidence> = final_online_passages
+        .iter()
+        .take(10)
+        .zip(verification.results.iter())
+        .map(|(candidate, result)| AuditEvidence {
+            source_url: candidate.passage.source_url.clone(),
+            source_title: candidate.passage.source_title.clone(),
+            text: candidate.passage.text.clone(),
+            relevance_score: candidate.relevance_score,
+            verification_label: result.label.clone(),
+            verification_confidence: result.confidence,
+        })
+        .collect();
+
     // --------------------------------------------------
     // AuditGate decision
     // --------------------------------------------------
@@ -1230,8 +1245,8 @@ let audit_evidence: Vec<AuditEvidence> = final_online_passages
     println!("Reason: {}", audit_decision.reason);
 
     Ok(AuditResult {
-    decision: audit_decision,
-    evidence: audit_evidence,
-    tacer_trace,
-})
+        decision: audit_decision,
+        evidence: audit_evidence,
+        tacer_trace,
+    })
 }
