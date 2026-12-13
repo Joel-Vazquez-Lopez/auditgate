@@ -44,5 +44,8 @@ report first, then recorded audio; live streaming out of scope.
   7.1%) on SciFact, and more decisions when only distractors remain (27% against 13%).
 - The FEVER-pretrained base had a lower calib loss (0.425 against 0.506) but did not win: pair-level loss did not
   predict the end-to-end review rate.
-- Paused, then resumed: the `nli_scifact3`, `msmarco_generic` and `msmarco_scifact2` ablations of version 1.
+- Version 1 ablations, finished 2026-12-13 (accuracy / review / false allow / false block): `nli_scifact3` SciFact
+  0.537 / 0.723 / 0.037 / 0.030, Climate-FEVER 0.461 / 0.775 / 0.025 / 0.079; `msmarco_generic` 0.537 / 0.800 / 0.010 /
+  0.013 and 0.451 / 0.824 / 0.033 / 0.048; `msmarco_scifact2` 0.413 / 0.877 / 0.000 / 0.057 and 0.398 / 0.855 / 0.000 /
+  0.093. None comes near version 2. The untrained `msmarco_generic` makes the fewest errors but sends 80% to review.
 - Web evidence returns as an optional mode of the new engine; it uses the search service's excerpts and opens no pages.
