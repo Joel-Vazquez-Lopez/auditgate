@@ -432,6 +432,33 @@ mod tests {
         }
     }
 
+    /// The demo's built-in example (keep in step with EXAMPLE in demo/index.html).
+    #[test]
+    #[ignore = "needs the model service on 127.0.0.1:8001 and the trained grounding verifier; run with --ignored"]
+    fn example_answer_is_marked_as_expected() {
+        let doc = "Northwind staff handbook, section 4: Leave.\n\nFull-time employees receive 25 days of paid annual leave per calendar year. \
+            Up to 5 unused days may be carried over to the next year; any further unused days expire on 31 December. \
+            Leave requests must be submitted through the HR portal at least two weeks before the first day of leave. \
+            Part-time employees receive leave in proportion to their contracted hours. \
+            Sick leave is recorded separately and does not reduce annual leave.";
+        let answer = "Full-time employees get 25 days of paid annual leave each year. \
+            Unused leave days can all be carried over to the next year without any limit. \
+            Leave requests must be submitted through the HR portal at least four weeks in advance.";
+        let models = crate::models::HttpModels::new("http://127.0.0.1:8001");
+        let r = check(&models, &policy(), &docs(&[doc]), answer).unwrap();
+        let got: Vec<_> = r.sentences.iter().map(|s| s.decision).collect();
+        assert_eq!(
+            got,
+            vec![
+                Some(Decision::Allow),
+                Some(Decision::Block),
+                Some(Decision::Block)
+            ],
+            "{:?}",
+            r.sentences.iter().map(|s| s.score).collect::<Vec<_>>()
+        );
+    }
+
     #[test]
     fn backed_unsupported_and_skipped() {
         let d = docs(&["The library opens at nine on weekdays. Members can borrow ten books."]);
