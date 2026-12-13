@@ -186,6 +186,57 @@ fn requests_above_the_limit_are_refused_and_slots_are_released() {
     }
 }
 
+fn post_as(base: &str, visitor: &str, body: serde_json::Value) -> (u16, serde_json::Value) {
+    let r = reqwest::blocking::Client::new()
+        .post(format!("{base}/v1/audit"))
+        .header("x-forwarded-for", format!("{visitor}, 10.0.0.1"))
+        .json(&body)
+        .send()
+        .unwrap();
+    (r.status().as_u16(), r.json().unwrap())
+}
+
+#[test]
+fn hourly_limits_apply_per_visitor_and_in_total() {
+    let text =
+        serde_json::json!({"text": "Uppsala University is the oldest university in Sweden."});
+    let empty = serde_json::json!({"text": "  "});
+
+    // Without --behind-proxy the forwarded header is ignored: both "visitors" are this machine.
+    let direct = start_with("hashed", &["--visitor-checks-per-hour", "2"]);
+    assert_eq!(post_as(&direct.base, "1.1.1.1", text.clone()).0, 200);
+    assert_eq!(post_as(&direct.base, "2.2.2.2", text.clone()).0, 200);
+    let (status, body) = post_as(&direct.base, "3.3.3.3", text.clone());
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (429, Some("rate_limited"))
+    );
+
+    // Behind a proxy each forwarded address has its own allowance; refused requests don't count.
+    let proxied = start_with(
+        "hashed",
+        &["--visitor-checks-per-hour", "2", "--behind-proxy"],
+    );
+    assert_eq!(post_as(&proxied.base, "1.1.1.1", empty.clone()).0, 400);
+    assert_eq!(post_as(&proxied.base, "1.1.1.1", text.clone()).0, 200);
+    assert_eq!(post_as(&proxied.base, "1.1.1.1", text.clone()).0, 200);
+    assert_eq!(post_as(&proxied.base, "1.1.1.1", text.clone()).0, 429);
+    assert_eq!(post_as(&proxied.base, "2.2.2.2", text.clone()).0, 200);
+
+    // The total cap holds whatever address a client claims.
+    let total = start_with(
+        "hashed",
+        &["--total-checks-per-hour", "2", "--behind-proxy"],
+    );
+    assert_eq!(post_as(&total.base, "1.1.1.1", text.clone()).0, 200);
+    assert_eq!(post_as(&total.base, "2.2.2.2", text.clone()).0, 200);
+    let (status, body) = post_as(&total.base, "3.3.3.3", text.clone());
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (429, Some("rate_limited"))
+    );
+}
+
 /// Fake search service: checks the key is sent as a header and answers every query with `reply`.
 fn search_service(status: &'static str, reply: serde_json::Value) -> String {
     use std::io::{Read, Write};

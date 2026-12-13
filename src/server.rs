@@ -5,12 +5,15 @@ use crate::models::HttpModels;
 use crate::pipeline::{Engine, Source};
 use axum::{
     Json, Router,
-    extract::{DefaultBodyLimit, Multipart, Path, State, multipart::MultipartRejection},
-    http::{StatusCode, header},
+    extract::{
+        ConnectInfo, DefaultBodyLimit, Multipart, Path, State, multipart::MultipartRejection,
+    },
+    http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Response},
     routing::{get, post},
 };
 use serde::Deserialize;
+use std::net::SocketAddr;
 use std::sync::Arc;
 
 pub const MAX_INPUT_CHARS: usize = 4000;
@@ -24,6 +27,24 @@ pub struct AppState {
     pub corpus: String,
     /// Audits allowed to run at once; further requests get 429 instead of queueing without bound.
     pub slots: Arc<tokio::sync::Semaphore>,
+    /// Hourly limits on checks (off unless configured).
+    pub limits: crate::limits::Limits,
+    /// Trust X-Forwarded-For to tell visitors apart.
+    pub behind_proxy: bool,
+}
+
+/// Who is asking, for the hourly limits: the first forwarded address behind a proxy, else the peer.
+fn visitor(state: &AppState, peer: SocketAddr, headers: &HeaderMap) -> String {
+    let forwarded = headers
+        .get("x-forwarded-for")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.split(',').next())
+        .map(str::trim)
+        .filter(|v| !v.is_empty());
+    match forwarded {
+        Some(v) if state.behind_proxy => v.to_string(),
+        _ => peer.ip().to_string(),
+    }
 }
 
 #[derive(Deserialize)]
@@ -93,6 +114,8 @@ async fn corpus(State(state): State<Arc<AppState>>) -> Response {
 
 async fn audit(
     State(state): State<Arc<AppState>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
     body: Result<Json<AuditRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Response {
     let Ok(Json(request)) = body else {
@@ -120,6 +143,20 @@ async fn audit(
             "Other texts are being checked right now. Try again in a few seconds.",
         );
     };
+    if let Err(seconds) = state.limits.take(&visitor(&state, peer, &headers)) {
+        let minutes = seconds.div_ceil(60);
+        let mut response = error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "rate_limited",
+            format!(
+                "This demo's hourly limit of checks is reached. Try again in {minutes} minutes."
+            ),
+        );
+        response
+            .headers_mut()
+            .insert(header::RETRY_AFTER, header::HeaderValue::from(seconds));
+        return response;
+    }
     let source = request.source;
     let worker = state.clone();
     let input = text.clone();

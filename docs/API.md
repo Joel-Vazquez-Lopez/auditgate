@@ -88,6 +88,7 @@ Every error is JSON `{"error": "<code>", "message": "…"}`.
 | 413 | `text_too_long`, `file_too_large` | more than 4000 characters; a document over 10 MB |
 | 422 | `unreadable_document` | unsupported, damaged, empty or scanned document |
 | 429 | `busy` | `--max-concurrent` audits (default 4, `AUDITGATE_MAX_CONCURRENT`) are already running |
+| 429 | `rate_limited` | an hourly limit is reached: `--visitor-checks-per-hour` or `--total-checks-per-hour` (both off by default; `AUDITGATE_VISITOR_CHECKS_PER_HOUR`, `AUDITGATE_TOTAL_CHECKS_PER_HOUR`). `Retry-After` gives the seconds left. Visitors are told apart by address; with `--behind-proxy` (`AUDITGATE_BEHIND_PROXY`) by the first `X-Forwarded-For` address, which a client can forge, so set a total limit too. Counts are kept in memory only |
 | 502 | `extraction_failed` | claims could not be extracted, including when the model service is down during extraction |
 | 502 | `model_service_error`, `model_service_bad_response` | the model service failed or answered unexpectedly |
 | 502 | `web_search_failed` | the search service failed, refused the key or reached its limit |

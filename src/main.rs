@@ -7,6 +7,7 @@ mod decision;
 mod document;
 mod extraction;
 mod legacy;
+mod limits;
 mod log;
 mod models;
 mod overlap;
@@ -87,6 +88,15 @@ enum Command {
         /// hashed (default): no submitted text is stored; full: also store input and claim texts.
         #[arg(long, value_enum, default_value = "hashed")]
         privacy: audit_store::Privacy,
+        /// Checks one visitor may run per hour (0 = no limit). For a public demo.
+        #[arg(long, env = "AUDITGATE_VISITOR_CHECKS_PER_HOUR", default_value_t = 0)]
+        visitor_checks_per_hour: u32,
+        /// Checks all visitors together may run per hour (0 = no limit).
+        #[arg(long, env = "AUDITGATE_TOTAL_CHECKS_PER_HOUR", default_value_t = 0)]
+        total_checks_per_hour: u32,
+        /// Behind a reverse proxy: identify visitors by the first X-Forwarded-For address.
+        #[arg(long, env = "AUDITGATE_BEHIND_PROXY")]
+        behind_proxy: bool,
     },
     /// Evaluation: BM25 document ranking for each claim in a JSONL file ({claim_id, text}).
     Retrieve {
@@ -178,6 +188,9 @@ fn run(cli: Cli) -> Result<(), String> {
             no_audit_log,
             max_concurrent,
             privacy,
+            visitor_checks_per_hour,
+            total_checks_per_hour,
+            behind_proxy,
         } => {
             let engine = engine(&common)?;
             let store = (!no_audit_log)
@@ -186,6 +199,8 @@ fn run(cli: Cli) -> Result<(), String> {
                 engine,
                 store,
                 slots: Arc::new(tokio::sync::Semaphore::new(max_concurrent)),
+                limits: limits::Limits::new(visitor_checks_per_hour, total_checks_per_hour),
+                behind_proxy,
                 corpus: std::path::Path::new(&common.corpus)
                     .file_name()
                     .unwrap_or_default()
@@ -198,7 +213,7 @@ fn run(cli: Cli) -> Result<(), String> {
             runtime.block_on(async move {
                 let listener = tokio::net::TcpListener::bind(&addr).await.map_err(|e| format!("cannot bind {addr}: {e}"))?;
                 log::event("info", "listening", serde_json::json!({ "addr": addr, "audit_log": (!no_audit_log).then_some(audit_log), "privacy": privacy }));
-                axum::serve(listener, server::router(state)).await.map_err(|e| e.to_string())
+                axum::serve(listener, server::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>()).await.map_err(|e| e.to_string())
             })?;
         }
         Command::Retrieve { corpus, input, k } => {
