@@ -7,7 +7,7 @@ use crate::pipeline::{Engine, Source};
 use axum::{
     Json, Router,
     extract::{
-        ConnectInfo, DefaultBodyLimit, Multipart, Path, State, multipart::MultipartRejection,
+        ConnectInfo, DefaultBodyLimit, Multipart, Path, Query, State, multipart::MultipartRejection,
     },
     http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Response},
@@ -417,8 +417,15 @@ async fn audit(
 
 /// Extracts the text of an uploaded document. Nothing is checked or stored: the caller reviews the text
 /// and sends it to /v1/audit.
+#[derive(Deserialize)]
+pub struct DocumentQuery {
+    /// "evidence": a document to check an answer against, so up to the /v1/check limit is returned.
+    purpose: Option<String>,
+}
+
 async fn document(
     State(state): State<Arc<AppState>>,
+    Query(query): Query<DocumentQuery>,
     multipart: Result<Multipart, MultipartRejection>,
 ) -> Response {
     let invalid = |message: &str| error(StatusCode::BAD_REQUEST, "invalid_upload", message);
@@ -469,9 +476,14 @@ async fn document(
         }
     };
     let characters = text.chars().count();
-    let shown: String = text.chars().take(MAX_INPUT_CHARS).collect();
+    let limit = if query.purpose.as_deref() == Some("evidence") {
+        MAX_DOCUMENT_CHARS
+    } else {
+        MAX_INPUT_CHARS
+    };
+    let shown: String = text.chars().take(limit).collect();
     Json(serde_json::json!({
-        "text": shown, "characters": characters, "truncated": characters > MAX_INPUT_CHARS,
+        "text": shown, "characters": characters, "truncated": characters > limit,
     }))
     .into_response()
 }

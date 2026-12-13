@@ -335,6 +335,10 @@ fn web_search_failures_and_long_texts_give_no_decision() {
 }
 
 fn upload(base: &str, name: &str, bytes: Vec<u8>) -> (u16, serde_json::Value) {
+    upload_to(&format!("{base}/v1/document"), name, bytes)
+}
+
+fn upload_to(url: &str, name: &str, bytes: Vec<u8>) -> (u16, serde_json::Value) {
     // The multipart body is built by hand to avoid another reqwest feature.
     let mut body = format!(
         "--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n\r\n"
@@ -343,7 +347,7 @@ fn upload(base: &str, name: &str, bytes: Vec<u8>) -> (u16, serde_json::Value) {
     body.extend(bytes);
     body.extend(b"\r\n--B--\r\n");
     let r = reqwest::blocking::Client::new()
-        .post(format!("{base}/v1/document"))
+        .post(url)
         .header("Content-Type", "multipart/form-data; boundary=B")
         .body(body)
         .send()
@@ -393,6 +397,18 @@ fn uploaded_documents_become_text() {
     assert_eq!((status, body["truncated"].as_bool()), (200, Some(true)));
     assert_eq!(body["text"].as_str().unwrap().chars().count(), 4000);
     assert!(!s.log.exists(), "reading a document stores nothing");
+}
+
+#[test]
+fn evidence_documents_keep_up_to_the_check_limit() {
+    let s = start("hashed");
+    let url = format!("{}/v1/document?purpose=evidence", s.base);
+    let (status, body) = upload_to(&url, "long.md", "word ".repeat(2000).into_bytes());
+    assert_eq!((status, body["truncated"].as_bool()), (200, Some(false)));
+    assert_eq!(body["text"].as_str().unwrap().chars().count(), 9999);
+    let (_, body) = upload_to(&url, "huge.txt", "word ".repeat(30_000).into_bytes());
+    assert_eq!(body["truncated"].as_bool(), Some(true));
+    assert_eq!(body["text"].as_str().unwrap().chars().count(), 100_000);
 }
 
 #[test]

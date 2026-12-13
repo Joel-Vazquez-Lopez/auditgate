@@ -20,7 +20,7 @@ expose it beyond loopback only behind a proxy that adds it.
 | GET | `/v1/policy` | The active policy, exactly as loaded (thresholds, temperature, models) |
 | GET | `/v1/corpus` | The evidence in use: `{name, documents, web_search}` (`web_search`: is web mode available?) |
 | POST | `/v1/audit` | Audit a text: body `{"text": "...", "source": "corpus"}` (≤ 4000 characters; `source` is `corpus`, the default, or `web`) |
-| POST | `/v1/document` | Text of an uploaded TXT, Markdown, PDF or Word file (multipart field `file`, ≤ 10 MB): `{text, characters, truncated}`. `text` holds the first 4000 characters. Nothing is audited or stored |
+| POST | `/v1/document` | Text of an uploaded TXT, Markdown, PDF or Word file (multipart field `file`, ≤ 10 MB): `{text, characters, truncated}`. `text` holds the first 4000 characters, or 100,000 with `?purpose=evidence` (a document to check an answer against). Nothing is audited or stored |
 | POST | `/v1/check` | Is an AI answer backed by the documents it was given? Body `{"documents": [{"text": "...", "id": "optional", "title": "optional"}], "answer": "..."}`. See below |
 | GET | `/v1/grounding-policy` | The policy of `/v1/check`, exactly as loaded |
 | GET | `/v1/audits/{id}` | A stored audit or check record (`404` if absent or storage is off) |
