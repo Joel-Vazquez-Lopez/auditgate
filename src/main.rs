@@ -6,6 +6,7 @@ mod corpus;
 mod decision;
 mod document;
 mod extraction;
+mod grounding;
 mod legacy;
 mod limits;
 mod log;
