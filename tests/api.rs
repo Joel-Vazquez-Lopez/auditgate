@@ -543,7 +543,8 @@ fn check_and_audit_share_the_hourly_limit() {
 
 #[test]
 fn check_without_model_service_is_503() {
-    let dead = format!("http://127.0.0.1:{}", free_port());
+    // Port 9 (discard) has no listener here; a second free_port() could equal the server's own port.
+    let dead = "http://127.0.0.1:9".to_string();
     let s = start_full("hashed", &["--model-service", &dead], &[], false);
     let (st, b) = check(
         &s.base,
