@@ -59,6 +59,13 @@ struct Common {
         default_value = "https://api.tavily.com"
     )]
     web_search_url: String,
+    /// Policy of the groundedness check (POST /v1/check, check-claims).
+    #[arg(
+        long,
+        env = "AUDITGATE_GROUNDING_POLICY",
+        default_value = "config/policy.grounding.v1.json"
+    )]
+    grounding_policy: String,
 }
 
 #[derive(Subcommand)]
@@ -117,6 +124,16 @@ enum Command {
         #[arg(long)]
         output: String,
     },
+    /// Evaluation: score each (document, claim) pair of a JSONL file ({id, document, claim}) with the
+    /// groundedness check; writes {id, score} lines.
+    CheckClaims {
+        #[command(flatten)]
+        common: Common,
+        #[arg(long)]
+        input: String,
+        #[arg(long)]
+        output: String,
+    },
     /// The earlier web-retrieval + TACER pipeline (needs a Tavily API key; not reproducible).
     Legacy { claim: String },
 }
@@ -155,6 +172,14 @@ fn engine(common: &Common) -> Result<pipeline::Engine, String> {
             Box::new(models::HttpModels::new(&common.model_service))
         },
     })
+}
+
+fn grounding_policy(common: &Common) -> Result<grounding::GroundingPolicy, String> {
+    let mut policy = grounding::GroundingPolicy::load(&common.grounding_policy)?;
+    if common.stub_models {
+        policy.version = format!("{}+stub-models", policy.version);
+    }
+    Ok(policy)
 }
 
 fn read_claims(path: &str) -> Result<Vec<serde_json::Value>, String> {
@@ -196,8 +221,10 @@ fn run(cli: Cli) -> Result<(), String> {
             let engine = engine(&common)?;
             let store = (!no_audit_log)
                 .then(|| audit_store::AuditStore::new(audit_log.clone().into(), privacy));
+            let grounding = grounding_policy(&common)?;
             let state = Arc::new(server::AppState {
                 engine,
+                grounding,
                 store,
                 slots: Arc::new(tokio::sync::Semaphore::new(max_concurrent)),
                 limits: limits::Limits::new(visitor_checks_per_hour, total_checks_per_hour),
@@ -258,6 +285,29 @@ fn run(cli: Cli) -> Result<(), String> {
                 timings.total_ms = start.elapsed().as_millis();
                 let row = serde_json::json!({ "claim_id": claim["claim_id"], "gold": claim["gold"], "audit": audit, "timings": timings });
                 writeln!(file, "{row}").map_err(|e| e.to_string())?;
+            }
+        }
+        Command::CheckClaims {
+            common,
+            input,
+            output,
+        } => {
+            let engine = engine(&common)?;
+            let policy = grounding_policy(&common)?;
+            let mut file = std::fs::File::create(&output).map_err(|e| format!("{output}: {e}"))?;
+            for row in read_claims(&input)? {
+                let doc = grounding::InputDocument {
+                    id: "doc-1".into(),
+                    title: None,
+                    text: row["document"].as_str().unwrap_or_default().to_string(),
+                };
+                let claim = row["claim"].as_str().unwrap_or_default();
+                let (score, evidence, _) =
+                    grounding::score_claim(engine.models.as_ref(), &policy, &[doc], claim)
+                        .map_err(|e| e.to_string())?;
+                let line =
+                    serde_json::json!({ "id": row["id"], "score": score, "evidence": evidence });
+                writeln!(file, "{line}").map_err(|e| e.to_string())?;
             }
         }
         Command::Legacy { claim } => legacy::run(legacy::Args {

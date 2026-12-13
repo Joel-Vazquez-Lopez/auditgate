@@ -36,18 +36,23 @@ fn start_with(privacy: &str, extra: &[&str]) -> Server {
 }
 
 fn start_env(privacy: &str, extra: &[&str], env: &[(&str, &str)]) -> Server {
+    start_full(privacy, extra, env, true)
+}
+
+fn start_full(privacy: &str, extra: &[&str], env: &[(&str, &str)], stub: bool) -> Server {
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("audit.jsonl");
     let port = free_port();
     let mut child = Command::new(env!("CARGO_BIN_EXE_auditgate"))
         .env_remove("TAVILY_API_KEY")
+        .env_remove("AUDITGATE_MODEL_SERVICE")
         .envs(env.iter().copied())
-        .args([
-            "serve",
-            "--stub-models",
-            "--addr",
-            &format!("127.0.0.1:{port}"),
-        ])
+        .args(["serve", "--addr", &format!("127.0.0.1:{port}")])
+        .args(if stub {
+            &["--stub-models"][..]
+        } else {
+            &[][..]
+        })
         .args([
             "--corpus",
             "examples/corpus.jsonl",
@@ -413,4 +418,176 @@ fn unreadable_documents_are_refused_and_the_server_survives() {
         (413, Some("file_too_large"))
     );
     assert_eq!(upload(&s.base, "ok.txt", b"Fine.".to_vec()).0, 200);
+}
+
+// ---------------------------------------------------------------- POST /v1/check
+
+fn check(base: &str, body: serde_json::Value) -> (u16, serde_json::Value) {
+    let r = reqwest::blocking::Client::new()
+        .post(format!("{base}/v1/check"))
+        .json(&body)
+        .send()
+        .unwrap();
+    (r.status().as_u16(), r.json().unwrap())
+}
+
+fn chars(text: &str, start: &serde_json::Value, end: &serde_json::Value) -> String {
+    let (a, z) = (
+        start.as_u64().unwrap() as usize,
+        end.as_u64().unwrap() as usize,
+    );
+    text.chars().skip(a).take(z - a).collect()
+}
+
+#[test]
+fn check_marks_sentences_with_evidence_offsets() {
+    let s = start("hashed");
+    let doc = "Le café ouvre à neuf heures. The library opens at nine on weekdays.";
+    let answer = "The library opens at nine on weekdays. The cafe sells pizza daily.";
+    let (status, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": doc}], "answer": answer}),
+    );
+    assert_eq!(status, 200, "{b}");
+    assert_eq!(b["decision"], "BLOCK");
+    assert_eq!(b["sentences"][0]["decision"], "ALLOW");
+    assert_eq!(b["sentences"][1]["decision"], "BLOCK");
+    assert_eq!(
+        chars(
+            answer,
+            &b["sentences"][1]["start"],
+            &b["sentences"][1]["end"]
+        ),
+        "The cafe sells pizza daily."
+    );
+    let e = &b["sentences"][0]["evidence"][0];
+    assert_eq!(e["document_id"], "doc-1");
+    assert_eq!(
+        chars(doc, &e["start"], &e["end"]),
+        e["text"].as_str().unwrap()
+    );
+    assert_eq!(b["stored"], true);
+    let stored = std::fs::read_to_string(&s.log).unwrap();
+    assert!(stored.contains(b["id"].as_str().unwrap()));
+    assert!(!stored.contains("library") && !stored.contains("pizza"));
+}
+
+#[test]
+fn check_refuses_bad_input() {
+    let s = start("hashed");
+    let doc = serde_json::json!([{"text": "The library opens at nine."}]);
+    let cases = [
+        (
+            serde_json::json!({"documents": doc, "answer": "  "}),
+            400,
+            "empty_answer",
+        ),
+        (
+            serde_json::json!({"documents": [{"text": " \n "}], "answer": "It opens at nine."}),
+            400,
+            "empty_documents",
+        ),
+        (
+            serde_json::json!({"documents": [], "answer": "It opens at nine."}),
+            400,
+            "empty_documents",
+        ),
+        (
+            serde_json::json!({"documents": vec![serde_json::json!({"text": "x"}); 21], "answer": "It opens at nine."}),
+            400,
+            "too_many_documents",
+        ),
+        (
+            serde_json::json!({"documents": [{"text": "a".repeat(100_001)}], "answer": "It opens at nine."}),
+            413,
+            "documents_too_long",
+        ),
+        (
+            serde_json::json!({"documents": doc, "answer": "b".repeat(4001)}),
+            413,
+            "text_too_long",
+        ),
+        (
+            serde_json::json!({"documents": doc, "answer": "Go now. ".repeat(31)}),
+            400,
+            "too_many_sentences",
+        ),
+        (
+            serde_json::json!({"answer": "It opens at nine."}),
+            400,
+            "invalid_request",
+        ),
+    ];
+    for (body, status, code) in cases {
+        let (st, b) = check(&s.base, body);
+        assert_eq!((st, b["error"].as_str()), (status, Some(code)), "{b}");
+    }
+}
+
+#[test]
+fn check_and_audit_share_the_hourly_limit() {
+    let s = start_with("hashed", &["--visitor-checks-per-hour", "2"]);
+    let body = serde_json::json!({"documents": [{"text": "The library opens at nine."}], "answer": "The library opens at nine."});
+    assert_eq!(
+        post(
+            &s.base,
+            serde_json::json!({"text": "Uppsala University is old."})
+        )
+        .0,
+        200
+    );
+    assert_eq!(check(&s.base, body.clone()).0, 200);
+    let (st, b) = check(&s.base, body);
+    assert_eq!((st, b["error"].as_str()), (429, Some("rate_limited")));
+}
+
+#[test]
+fn check_without_model_service_is_503() {
+    let dead = format!("http://127.0.0.1:{}", free_port());
+    let s = start_full("hashed", &["--model-service", &dead], &[], false);
+    let (st, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": "The library opens at nine."}], "answer": "The library opens at nine."}),
+    );
+    assert_eq!(
+        (st, b["error"].as_str()),
+        (503, Some("model_service_unavailable")),
+        "{b}"
+    );
+    assert!(b.get("sentences").is_none());
+}
+
+#[test]
+fn check_claims_cli_scores_jsonl() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("in.jsonl");
+    let output = dir.path().join("out.jsonl");
+    std::fs::write(
+        &input,
+        "{\"id\": \"a\", \"document\": \"The library opens at nine.\", \"claim\": \"The library opens at nine.\"}\n\
+         {\"id\": \"b\", \"document\": \"The library opens at nine.\", \"claim\": \"Cats eat fish daily.\"}\n",
+    )
+    .unwrap();
+    let status = Command::new(env!("CARGO_BIN_EXE_auditgate"))
+        .args(["check-claims", "--stub-models", "--input"])
+        .arg(&input)
+        .arg("--output")
+        .arg(&output)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let rows: Vec<serde_json::Value> = std::fs::read_to_string(&output)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(
+        (rows[0]["id"].as_str(), rows[1]["id"].as_str()),
+        (Some("a"), Some("b"))
+    );
+    let (a, b) = (
+        rows[0]["score"].as_f64().unwrap(),
+        rows[1]["score"].as_f64().unwrap(),
+    );
+    assert!(a > 0.5 && b < 0.5 && (0.0..=1.0).contains(&a) && (0.0..=1.0).contains(&b));
 }

@@ -179,6 +179,8 @@ impl GroundingPolicy {
 #[derive(Debug, Clone, Deserialize)]
 pub struct InputDocument {
     pub id: String,
+    /// Accepted from clients; not used in the check.
+    #[allow(dead_code)]
     pub title: Option<String>,
     pub text: String,
 }
