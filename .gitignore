@@ -53,3 +53,6 @@ results/v1/cache/
 audit/
 results/v1/*.log
 results/v1/policies/*.draft.json
+data/groundedness/
+results/grounding/cache/
+results/grounding/*.log

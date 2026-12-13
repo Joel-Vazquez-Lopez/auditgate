@@ -105,9 +105,10 @@ def info(name: str) -> dict:
 def nli_logits(name: str, premises: list[str], hypotheses: list[str]) -> list[list[float | None]]:
     """Logits in CLASSES order; None where the model has no such class (e.g. a 2-class verifier)."""
     tok, model, order = classifier(name)
+    max_length = resolve(name).get("max_length", MAX_LENGTH)  # per model; 256 unless the registry says otherwise
     out = []
     for i in range(0, len(premises), 16):
-        enc = tok(premises[i:i + 16], hypotheses[i:i + 16], truncation="only_first", max_length=MAX_LENGTH,
+        enc = tok(premises[i:i + 16], hypotheses[i:i + 16], truncation="only_first", max_length=max_length,
                   padding=True, return_tensors="pt").to(DEVICE)
         with lock:
             logits = model(**enc).logits.float().cpu().tolist()

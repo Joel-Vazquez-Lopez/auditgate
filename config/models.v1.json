@@ -13,6 +13,8 @@
     "scifact-2class": { "kind": "nli", "source": "./models/scifact-2class", "trained_by": "eval/train_verifier.py --recipe 2class" },
     "scifact-pipeline": { "kind": "nli", "source": "./models/scifact-pipeline", "trained_by": "eval/train_verifier.py --recipe pipeline" },
     "scifact-pipeline-fact": { "kind": "nli", "source": "./models/scifact-pipeline-fact", "trained_by": "eval/train_verifier.py --recipe pipeline --base nli-fact" },
+    "grounding-generic": { "kind": "nli", "source": "./models/grounding-generic", "max_length": 512, "trained_by": "eval/train_grounding.py --base nli-generic" },
+    "grounding-fact": { "kind": "nli", "source": "./models/grounding-fact", "max_length": 512, "trained_by": "eval/train_grounding.py --base nli-fact" },
     "msmarco-minilm": { "kind": "cross_encoder", "source": "cross-encoder/ms-marco-MiniLM-L-6-v2", "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a" },
     "t5-claims": { "kind": "seq2seq", "source": "Babelscape/t5-base-summarization-claim-extractor", "revision": "94775fb1c8dc2c3ef1bfec413f9f961e6ba5a1c8" },
     "verifiability-distilbert": { "kind": "classifier", "source": "./verifiability/models/distilbert/best", "trained_by": "verifiability/train_distilbert.py" }
