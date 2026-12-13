@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from run_grounding import bacc, choose_band, choose_t, sentence_spans, chunks, sample_per_dataset  # noqa: E402
+from run_grounding import bacc, choose_band, choose_t, sentence_spans, chunks, sample_per_dataset, batches  # noqa: E402
 
 assert bacc([1, 0, 1, 0], [1, 0, 0, 0]) == 0.75
 assert bacc([1, 1], [1, 0]) == 0.5  # one class only: recall of that class
@@ -31,4 +31,7 @@ assert s1 == sample_per_dataset(pool, 50, seed=13)
 assert [int(r["id"][1:]) for r in s1] == sorted(int(r["id"][1:]) for r in s1)
 assert len(sample_per_dataset(pool, 1000, seed=13)) == 400
 assert sample_per_dataset(pool, None, seed=13) == pool
+# Requests to the model service are split at its 256-item limit, in order (as src/models.rs does).
+assert [len(b) for b in batches(list(range(600)), 256)] == [256, 256, 88]
+assert sum(batches(list(range(600)), 256), []) == list(range(600))
 print("ok")

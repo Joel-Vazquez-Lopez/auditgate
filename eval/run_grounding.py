@@ -142,6 +142,13 @@ def p_supported(row):
     return e[0] / sum(e)
 
 
+SERVICE_MAX_ITEMS = 256  # MAX_ITEMS in model_service/app.py and src/models.rs
+
+
+def batches(items, n):
+    return [items[i:i + n] for i in range(0, len(items), n)]
+
+
 def python_score(verifier, evidence, doc, claim):
     import urllib.request
 
@@ -149,16 +156,20 @@ def python_score(verifier, evidence, doc, claim):
         req = urllib.request.Request(SERVICE + path, json.dumps(body).encode(), {"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=600) as r:
             return json.load(r)
+
+    def relevance(passages):
+        return [x for b in batches(passages, SERVICE_MAX_ITEMS)
+                for x in post("/v1/relevance", {"model": "msmarco-minilm", "claim": claim, "passages": b})["scores"]]
     if evidence["method"] == "chunks":
         texts = [c[0] for c in chunks(doc, evidence["chunk_words"])]
         if len(texts) > evidence["max_chunks"]:
-            rel = post("/v1/relevance", {"model": "msmarco-minilm", "claim": claim, "passages": texts})["scores"]
+            rel = relevance(texts)
             keep = sorted(sorted(range(len(texts)), key=lambda i: -rel[i])[: evidence["max_chunks"]])
             texts = [texts[i] for i in keep]
         logits = post("/v1/verify", {"model": verifier, "claim": claim, "premises": texts})["logits"]
         return max(p_supported(r) for r in logits)
     spans = [s[0] for s in sentence_spans(doc)]
-    rel = post("/v1/relevance", {"model": "msmarco-minilm", "claim": claim, "passages": spans})["scores"]
+    rel = relevance(spans)
     keep = sorted(sorted(range(len(spans)), key=lambda i: -rel[i])[: evidence["top"]])
     premise = " ".join(spans[i] for i in keep)
     return p_supported(post("/v1/verify", {"model": verifier, "claim": claim, "premises": [premise]})["logits"][0])
