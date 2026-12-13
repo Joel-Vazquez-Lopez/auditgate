@@ -2,7 +2,7 @@
 
     cargo build --release
     .venv/bin/uvicorn model_service.app:app --port 8001 &           # one model service for all candidates
-    .venv/bin/python eval/run_grounding.py --split dev               # all candidates; chooses t and the band
+    .venv/bin/python eval/run_grounding.py --split dev --per-dataset 600   # all candidates; chooses t and the band
     .venv/bin/python eval/run_grounding.py --split test --candidates <winner> base_chunks   # once, after freezing
 
 Scores are cached per candidate and split in results/grounding/cache/. Results: results/grounding/eval.json.
@@ -173,6 +173,18 @@ def load_split(split):
              "label": int(r["label"])} for i, r in df.reset_index(drop=True).iterrows()]
 
 
+def sample_per_dataset(rows, n, seed=13):
+    """At most n rows per dataset, drawn with a fixed seed; the original order is kept. n=None keeps every row."""
+    if n is None:
+        return rows
+    rng = np.random.default_rng(seed)
+    keep = set()
+    for d in sorted({r["dataset"] for r in rows}):
+        idx = [i for i, r in enumerate(rows) if r["dataset"] == d]
+        keep.update(idx if len(idx) <= n else rng.choice(idx, n, replace=False).tolist())
+    return [r for i, r in enumerate(rows) if i in keep]
+
+
 def policy_file(name):
     verifier, evidence = CANDIDATES[name]
     path = CACHE / f"policy_{name}.json"
@@ -212,6 +224,8 @@ def main():
     ap.add_argument("--split", choices=["dev", "test"], required=True)
     ap.add_argument("--candidates", nargs="+", default=list(CANDIDATES))
     ap.add_argument("--mirror", type=int, default=200)
+    ap.add_argument("--per-dataset", type=int, default=None,
+                    help="dev only: score a fixed sample of at most this many rows per dataset (protocol amendment)")
     args = ap.parse_args()
     CACHE.mkdir(parents=True, exist_ok=True)
     results_path = OUT / "eval.json"
@@ -224,9 +238,12 @@ def main():
             raise SystemExit("Freeze the winner first: non-draft config/policy.grounding.v1.json and its line in "
                              "docs/EVALUATION_PROTOCOL.md.")
 
-    rows = load_split(args.split)
+    if args.split == "test" and args.per_dataset is not None:
+        raise SystemExit("The test split is always scored in full.")
+    rows = sample_per_dataset(load_split(args.split), args.per_dataset)
+    tag = args.split if args.per_dataset is None else f"{args.split}-s{args.per_dataset}"
     for name in args.candidates:
-        scores = rust_scores(name, args.split, rows)
+        scores = rust_scores(name, tag, rows)
         triples = [(r["dataset"], r["label"], scores[r["id"]]) for r in rows]
         entry = results.setdefault(name, {})
         if args.split == "dev":
@@ -235,6 +252,9 @@ def main():
         else:
             t, lo, hi = (entry["dev"][k] for k in ("t", "t_low", "t_high"))
         entry[args.split] = summary(triples, t, lo, hi)
+        entry[args.split]["rows"] = len(rows)
+        if args.per_dataset is not None:
+            entry[args.split]["per_dataset_sample"] = {"max_rows": args.per_dataset, "seed": 13}
         if args.split == "dev" and args.mirror:
             sample = rows[:: max(1, len(rows) // args.mirror)][: args.mirror]
             verifier, evidence = CANDIDATES[name]

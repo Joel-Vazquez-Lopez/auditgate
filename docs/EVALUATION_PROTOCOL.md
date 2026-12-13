@@ -153,3 +153,10 @@ changes.
   thresholds in the headline.
 - **Reading the result.** It is published whatever it is. If the test mean is below 67.9 (SummaC-ZS), the README calls
   the answer checker experimental.
+- **Amendment (2026-12-13, 22:50, before any `dev` score was read).** Selection uses a fixed sample of `dev`: at most
+  600 rows per dataset, drawn with seed 13 (`--per-dataset 600`, 6,208 of 30,420 rows); `t`, the band and the winner
+  are chosen on it by the rules above, and the mirror check takes its 200 rows from it. Reason: on this laptop the
+  verifier scores about 3.4 pairs a second whatever the batch size, so full `dev` would take about 4 hours per
+  candidate; the headline is an unweighted mean over 11 datasets, so RAGTruth's 15,340 rows add time far more than
+  precision. 400 rows of `generic_chunks` scored while measuring speed were deleted unread. `test` is still scored
+  in full.
