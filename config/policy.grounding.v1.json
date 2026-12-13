@@ -1,0 +1,10 @@
+{
+  "version": "grounding-v1.0-draft",
+  "verifier": "nli-generic",
+  "relevance": "msmarco-minilm",
+  "evidence": { "method": "chunks", "chunk_words": 350, "max_chunks": 8 },
+  "t": 0.5,
+  "t_low": 0.3,
+  "t_high": 0.7,
+  "notes": "Draft placeholder values; replaced by the values chosen on LLM-AggreFact dev (docs/EVALUATION_PROTOCOL.md)."
+}
