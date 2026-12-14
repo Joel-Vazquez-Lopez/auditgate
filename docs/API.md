@@ -101,9 +101,11 @@ position.
 - `score` is the probability that the documents support the sentence. At or above the policy's `t_high`: `ALLOW`;
   at or below `t_low`: `BLOCK` ("not supported by the documents": contradicted or simply not there); between:
   `REVIEW`. Sentences of fewer than 3 words are `"skipped"` (no score, no evidence).
-- `decision` for the whole answer: `BLOCK` if any sentence is, else `REVIEW` if any is, else `ALLOW`.
-- `start`/`end` count characters (Unicode scalar values, not bytes) in the answer, and for `evidence` in that
-  document's `text`.
+- `decision` for the whole answer: `BLOCK` if any sentence is, else `REVIEW` if any is, else `ALLOW`; `NO_CHECK_NEEDED`
+  when every sentence was skipped ("Yes. Sure."). An answer of 20 or more non-space characters in which no sentence
+  has 3 words (text without spaces between words, such as Chinese or Japanese) is refused with 422 `unsupported_text`.
+- `start`/`end` count characters (Unicode scalar values, not bytes) in the answer exactly as sent (leading blank
+  lines included), and for `evidence` in that document's `text`.
 - `evidence` is the passage the score came from: one chunk of whole sentences (policy `"method": "chunks"`), or
   the most relevant sentences of all documents (`"top_sentences"`).
 - Shares the concurrency slots and the hourly limits with `/v1/audit`; one check counts once. Stored like audits:
@@ -125,6 +127,7 @@ Every error is JSON `{"error": "<code>", "message": "…"}`.
 | 400 | `invalid_upload` | `/v1/document` without a `file` form field |
 | 413 | `text_too_long`, `file_too_large`, `documents_too_long` | more than 4000 characters (text or answer); a document over 10 MB; `/v1/check` documents over 100,000 characters together |
 | 422 | `unreadable_document` | unsupported, damaged, empty or scanned document |
+| 422 | `unsupported_text` | `/v1/check`: no sentence of the answer could be checked (see above) |
 | 429 | `busy` | `--max-concurrent` audits (default 4, `AUDITGATE_MAX_CONCURRENT`) are already running |
 | 429 | `rate_limited` | an hourly limit is reached: `--visitor-checks-per-hour` or `--total-checks-per-hour` (both off by default; `AUDITGATE_VISITOR_CHECKS_PER_HOUR`, `AUDITGATE_TOTAL_CHECKS_PER_HOUR`). `Retry-After` gives the seconds left. Visitors are told apart by address; with `--behind-proxy` (`AUDITGATE_BEHIND_PROXY`) by the first `X-Forwarded-For` address, which a client can forge, so set a total limit too. Counts are kept in memory only |
 | 502 | `extraction_failed` | claims could not be extracted, including when the model service is down during extraction |

@@ -40,10 +40,12 @@ model of the same size, used as it comes, scores 9.5 points lower. (The starting
 **How it was measured.** The rules were [written down before any run](docs/EVALUATION_PROTOCOL.md): four candidate
 configurations, chosen between on the benchmark's `dev` split, then the winner frozen and committed before the `test`
 split was scored once, in full (29,320 claims). Every score comes from the Rust pipeline that serves the API, and 200
-rows per run were re-scored in Python to check it (largest difference below 1e-15). One change was made during the run and is
+`dev` rows per candidate were re-scored in Python to check it (largest difference below 1e-15). One change was made during the run and is
 recorded in the protocol: on this laptop, full `dev` took about 4 hours per candidate, so the choice was made on a fixed
 sample of up to 600 rows per dataset (6,208 rows), before any score was read. The winner scored 71.5 on that sample and
-71.9 on test.
+71.9 on test. A second note in the protocol records a fix made after the freeze: the baseline row crashed on test on a
+claim longer than its model's input, the model service was changed to cut such claims, and the baseline was rerun;
+the winner's scores were not affected (re-scored rows identical).
 
 <details>
 <summary>Per dataset (test, balanced accuracy)</summary>
@@ -99,6 +101,12 @@ under three words are skipped.
   before any result and was left as it is.
 - **Some kinds of text are hard.** On news summaries (CNN, 59.5) and answers about expert questions (ExpertQA, 58.1) it is
   not much better than chance; every checker on the leaderboard struggles with ExpertQA.
+- **Number-heavy documents are partly unread.** Passages are capped at 350 words, but the model reads at most 512
+  tokens. Ordinary prose fits (about 390 tokens); dense figures ("revenue rose 12.4% to $4,312.7M") can run past twice
+  that, and the end of such a passage is never checked, although the whole passage is shown as evidence. The benchmark
+  score includes this effect.
+- **Text without spaces between words is not supported.** Chinese or Japanese answers are refused
+  (`unsupported_text`); such documents become one long passage, of which only the start is read.
 - **The evidence shown is a passage, not a sentence.** For a short document the passage is the whole document, so the
   highlight doesn't point at the exact line.
 - **Training is not exactly repeatable.** The same recipe trained on a cloud GPU reached a held-out loss of 0.363 against

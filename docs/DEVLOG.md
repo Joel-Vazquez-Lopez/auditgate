@@ -61,10 +61,13 @@ report first, then recorded audio; live streaming out of scope.
   per dataset, recorded in the protocol before any score was read. Dev sample: `fact_chunks` 71.5, `fact_top5` 71.0,
   `generic_top5` 70.4, `generic_chunks` 70.1; off-the-shelf `base_chunks` 62.4.
 - Frozen `grounding-v1.0+fact_chunks` (t 0.78, band 0.07–0.98) and committed it before test. Test, once, in full:
-  71.9 (REVIEW 25.2%, decided 76.2); `base_chunks` 62.4. Leaderboard on 2026-12-14: AlignScore 70.5,
+  71.9 (REVIEW 25.2%, decided 76.2); `base_chunks` 62.4 (rerun after a post-freeze crash fix, see the protocol's
+  note). Leaderboard on 2026-12-14: AlignScore 70.5,
   MiniCheck-DeBERTa-L 73.1.
 - Fixed on the way: the Python mirror sent more than 256 sentences in one request (422); a claim longer than the model's
   input crashed tokenisation (now cut instead); the demo showed both modes at once (`hidden` lost to `display: grid`).
 - Known miss: the demo example's "four weeks in advance" against a handbook saying two weeks is allowed (0.988). Left
   as written; the live test pins it.
 - CPU speed (M2): 0.2 s for the demo example; 16.4 s for five 1,000-word documents and a 10-sentence answer.
+- Final review fixes: answer offsets now index the answer as sent (they pointed into a trimmed copy); answers without
+  spaces between words are refused with `unsupported_text` instead of a silent `NO_CHECK_NEEDED`.

@@ -233,7 +233,8 @@ pub struct CheckResult {
 }
 
 /// Sentences shorter than this are not checked.
-const MIN_WORDS: usize = 3;
+/// Sentences with fewer words are skipped ("Ok.", "Sure thing.").
+pub const MIN_WORDS: usize = 3;
 
 /// p(supported) from verifier logits in `policy::CLASSES` order; missing classes are ignored.
 pub fn p_supported(logits: [f64; 3]) -> f64 {

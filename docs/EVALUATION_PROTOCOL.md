@@ -165,3 +165,12 @@ changes.
   `t_high` = 0.98. Dev sample (6,208 rows) mean balanced accuracy: `fact_chunks` 71.5, `fact_top5` 71.0,
   `generic_top5` 70.4, `generic_chunks` 70.1; `base_chunks` 62.4 (not eligible). Every candidate's 200-row mirror
   check matched within 1e-15. Next and only `test` run: `fact_chunks` and `base_chunks`.
+
+**Note (2026-12-14, written after the test runs).** The first `base_chunks` test run stopped at about row 7,700: a claim
+longer than `nli-generic`'s 256-token input made tokenisation fail ("Sequence to truncate too short"). After the freeze,
+the model service was changed to cut such a claim instead of failing (commit `023e50e`, test
+`model_service/test_truncation.py`), and `base_chunks` was run on test again, in full; its partial first run was not
+used. `fact_chunks` (512 tokens) never reached that path: its test scores come from the service before the change, and
+30 of its test rows re-scored after the change were identical. The 200-row Python mirror check was run on `dev` for
+every candidate; on test it was run for both rows but not recorded in `eval.json`.
+

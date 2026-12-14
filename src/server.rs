@@ -128,11 +128,15 @@ pub struct CheckRequest {
     pub answer: String,
 }
 
+/// An answer this long (non-space characters) with no checkable sentence is refused as `unsupported_text`.
+const UNSUPPORTED_MIN_CHARS: usize = 20;
+
 /// The request's documents with ids filled in, or the error to answer with.
 #[allow(clippy::result_large_err)] // the error is the finished response
 fn check_input(request: CheckRequest) -> Result<(Vec<InputDocument>, String), Response> {
-    let answer = request.answer.trim().to_string();
-    if answer.is_empty() {
+    // Offsets in the response index the answer exactly as sent, so it is not trimmed.
+    let answer = request.answer;
+    if answer.trim().is_empty() {
         return Err(error(
             StatusCode::BAD_REQUEST,
             "empty_answer",
@@ -172,13 +176,27 @@ fn check_input(request: CheckRequest) -> Result<(Vec<InputDocument>, String), Re
             format!("The answer is longer than {MAX_INPUT_CHARS} characters."),
         ));
     }
-    if crate::grounding::sentence_spans(&answer).len() > MAX_ANSWER_SENTENCES {
+    let spans = crate::grounding::sentence_spans(&answer);
+    if spans.len() > MAX_ANSWER_SENTENCES {
         return Err(error(
             StatusCode::BAD_REQUEST,
             "too_many_sentences",
             format!(
                 "The answer has more than {MAX_ANSWER_SENTENCES} sentences. Check it in parts."
             ),
+        ));
+    }
+    // Text without spaces between words (Chinese, Japanese, Thai) would come back as one skipped "sentence" and a
+    // silent NO_CHECK_NEEDED: refuse it instead. Short answers like "Yes. Sure." still pass.
+    let checkable = spans
+        .iter()
+        .any(|s| s.text.split_whitespace().count() >= crate::grounding::MIN_WORDS);
+    let visible = answer.chars().filter(|c| !c.is_whitespace()).count();
+    if !checkable && visible >= UNSUPPORTED_MIN_CHARS {
+        return Err(error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "unsupported_text",
+            "No sentence of the answer could be checked. AuditGate checks English text, with spaces between words.",
         ));
     }
     let documents = request

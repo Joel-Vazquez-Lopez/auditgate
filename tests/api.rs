@@ -608,3 +608,38 @@ fn check_claims_cli_scores_jsonl() {
     );
     assert!(a > 0.5 && b < 0.5 && (0.0..=1.0).contains(&a) && (0.0..=1.0).contains(&b));
 }
+
+#[test]
+fn check_offsets_index_the_answer_as_sent() {
+    let s = start("hashed");
+    let answer = "\n\n  The library opens at nine on weekdays.";
+    let (status, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": "The library opens at nine on weekdays."}], "answer": answer}),
+    );
+    assert_eq!(status, 200, "{b}");
+    let s0 = &b["sentences"][0];
+    assert_eq!(
+        chars(answer, &s0["start"], &s0["end"]),
+        "The library opens at nine on weekdays."
+    );
+}
+
+#[test]
+fn check_refuses_answers_without_word_spaces() {
+    let s = start("hashed");
+    let answer =
+        "员工每年有二十五天带薪年假。未使用的假期可以全部结转到下一年。请至少提前四周申请。";
+    let (status, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": "员工每年有二十五天带薪年假。"}], "answer": answer}),
+    );
+    assert_eq!(status, 422, "{b}");
+    assert_eq!(b["error"], "unsupported_text", "{b}");
+    // Short answers with nothing to check are still fine.
+    let (status, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": "Anything."}], "answer": "Yes. Sure."}),
+    );
+    assert_eq!(status, 200, "{b}");
+}
