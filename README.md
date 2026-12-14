@@ -115,7 +115,16 @@ under three words are skipped.
 
 ## Run it
 
-The trained verifier isn't in the repository. [docs/MODELS.md](docs/MODELS.md) explains how to rebuild it (about 4.5
+The trained models are on the Hugging Face Hub: [Jovaz/auditgate-groundedness](https://huggingface.co/Jovaz/auditgate-groundedness)
+(answers) and [Jovaz/auditgate-verifier](https://huggingface.co/Jovaz/auditgate-verifier) (science claims). Download them
+into `models/grounding-fact` and `models/scifact-pipeline`:
+
+```sh
+.venv/bin/hf download Jovaz/auditgate-groundedness --local-dir models/grounding-fact
+.venv/bin/hf download Jovaz/auditgate-verifier --local-dir models/scifact-pipeline
+```
+
+[docs/MODELS.md](docs/MODELS.md) explains how to rebuild them instead (about 4.5
 hours for three epochs on an Apple M2 with 16 GB, or about an hour on a free cloud T4 GPU).
 
 **With Docker:**

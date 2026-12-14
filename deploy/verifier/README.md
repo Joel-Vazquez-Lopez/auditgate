@@ -47,3 +47,5 @@ the annotated evidence. Use it to assist a reviewer, not to replace one.
 
 SciFact claims are CC BY 4.0 and its abstracts (from S2ORC) ODC-By 1.0, per https://github.com/allenai/scifact
 (Wadden et al., 2020).
+A copy of SciFact on the Hugging Face Hub states CC BY-NC 2.0 instead. Until that is settled, treat these weights
+as suitable for non-commercial use only.
