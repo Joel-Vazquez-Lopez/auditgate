@@ -1,0 +1,442 @@
+{
+  "generic_chunks": {
+    "dev": {
+      "t": 0.19,
+      "t_low": 0.05,
+      "t_high": 0.5,
+      "mean_bacc": 70.1,
+      "mean_review": 0.247,
+      "mean_decided_bacc": 74.3,
+      "datasets": {
+        "AggreFact-CNN": {
+          "n": 459,
+          "bacc": 57.1,
+          "review": 0.294,
+          "decided_bacc": 53.8
+        },
+        "AggreFact-XSum": {
+          "n": 600,
+          "bacc": 67.0,
+          "review": 0.3,
+          "decided_bacc": 74.0
+        },
+        "ClaimVerify": {
+          "n": 600,
+          "bacc": 71.6,
+          "review": 0.25,
+          "decided_bacc": 75.6
+        },
+        "ExpertQA": {
+          "n": 600,
+          "bacc": 56.8,
+          "review": 0.317,
+          "decided_bacc": 59.7
+        },
+        "FactCheck-GPT": {
+          "n": 600,
+          "bacc": 76.8,
+          "review": 0.16,
+          "decided_bacc": 81.8
+        },
+        "Lfqa": {
+          "n": 600,
+          "bacc": 81.4,
+          "review": 0.225,
+          "decided_bacc": 87.1
+        },
+        "RAGTruth": {
+          "n": 600,
+          "bacc": 67.4,
+          "review": 0.247,
+          "decided_bacc": 74.2
+        },
+        "Reveal": {
+          "n": 600,
+          "bacc": 86.2,
+          "review": 0.143,
+          "decided_bacc": 89.2
+        },
+        "TofuEval-MediaS": {
+          "n": 600,
+          "bacc": 64.0,
+          "review": 0.28,
+          "decided_bacc": 70.9
+        },
+        "TofuEval-MeetB": {
+          "n": 600,
+          "bacc": 69.5,
+          "review": 0.185,
+          "decided_bacc": 70.8
+        },
+        "Wice": {
+          "n": 349,
+          "bacc": 73.6,
+          "review": 0.318,
+          "decided_bacc": 80.3
+        }
+      },
+      "rows": 6208,
+      "per_dataset_sample": {
+        "max_rows": 600,
+        "seed": 13
+      }
+    },
+    "mirror": {
+      "rows": 200,
+      "max_abs_diff": 1.1102230246251565e-16,
+      "mismatches": 0
+    }
+  },
+  "generic_top5": {
+    "dev": {
+      "t": 0.11,
+      "t_low": 0.03,
+      "t_high": 0.58,
+      "mean_bacc": 70.4,
+      "mean_review": 0.248,
+      "mean_decided_bacc": 74.3,
+      "datasets": {
+        "AggreFact-CNN": {
+          "n": 459,
+          "bacc": 52.1,
+          "review": 0.255,
+          "decided_bacc": 52.2
+        },
+        "AggreFact-XSum": {
+          "n": 600,
+          "bacc": 64.5,
+          "review": 0.323,
+          "decided_bacc": 68.5
+        },
+        "ClaimVerify": {
+          "n": 600,
+          "bacc": 76.8,
+          "review": 0.192,
+          "decided_bacc": 79.1
+        },
+        "ExpertQA": {
+          "n": 600,
+          "bacc": 57.7,
+          "review": 0.368,
+          "decided_bacc": 60.1
+        },
+        "FactCheck-GPT": {
+          "n": 600,
+          "bacc": 76.8,
+          "review": 0.237,
+          "decided_bacc": 84.0
+        },
+        "Lfqa": {
+          "n": 600,
+          "bacc": 82.6,
+          "review": 0.252,
+          "decided_bacc": 87.9
+        },
+        "RAGTruth": {
+          "n": 600,
+          "bacc": 74.5,
+          "review": 0.223,
+          "decided_bacc": 77.9
+        },
+        "Reveal": {
+          "n": 600,
+          "bacc": 85.1,
+          "review": 0.192,
+          "decided_bacc": 90.3
+        },
+        "TofuEval-MediaS": {
+          "n": 600,
+          "bacc": 62.1,
+          "review": 0.228,
+          "decided_bacc": 66.5
+        },
+        "TofuEval-MeetB": {
+          "n": 600,
+          "bacc": 68.9,
+          "review": 0.175,
+          "decided_bacc": 73.2
+        },
+        "Wice": {
+          "n": 349,
+          "bacc": 72.9,
+          "review": 0.284,
+          "decided_bacc": 77.5
+        }
+      },
+      "rows": 6208,
+      "per_dataset_sample": {
+        "max_rows": 600,
+        "seed": 13
+      }
+    },
+    "mirror": {
+      "rows": 200,
+      "max_abs_diff": 1.1102230246251565e-16,
+      "mismatches": 0
+    }
+  },
+  "fact_chunks": {
+    "dev": {
+      "t": 0.78,
+      "t_low": 0.07,
+      "t_high": 0.98,
+      "mean_bacc": 71.5,
+      "mean_review": 0.248,
+      "mean_decided_bacc": 74.9,
+      "datasets": {
+        "AggreFact-CNN": {
+          "n": 459,
+          "bacc": 61.7,
+          "review": 0.15,
+          "decided_bacc": 58.6
+        },
+        "AggreFact-XSum": {
+          "n": 600,
+          "bacc": 67.4,
+          "review": 0.327,
+          "decided_bacc": 74.5
+        },
+        "ClaimVerify": {
+          "n": 600,
+          "bacc": 70.5,
+          "review": 0.2,
+          "decided_bacc": 73.7
+        },
+        "ExpertQA": {
+          "n": 600,
+          "bacc": 56.9,
+          "review": 0.343,
+          "decided_bacc": 57.9
+        },
+        "FactCheck-GPT": {
+          "n": 600,
+          "bacc": 77.7,
+          "review": 0.212,
+          "decided_bacc": 81.3
+        },
+        "Lfqa": {
+          "n": 600,
+          "bacc": 82.8,
+          "review": 0.205,
+          "decided_bacc": 86.2
+        },
+        "RAGTruth": {
+          "n": 600,
+          "bacc": 76.1,
+          "review": 0.267,
+          "decided_bacc": 79.0
+        },
+        "Reveal": {
+          "n": 600,
+          "bacc": 87.0,
+          "review": 0.245,
+          "decided_bacc": 92.1
+        },
+        "TofuEval-MediaS": {
+          "n": 600,
+          "bacc": 64.8,
+          "review": 0.203,
+          "decided_bacc": 65.9
+        },
+        "TofuEval-MeetB": {
+          "n": 600,
+          "bacc": 70.7,
+          "review": 0.243,
+          "decided_bacc": 75.8
+        },
+        "Wice": {
+          "n": 349,
+          "bacc": 71.4,
+          "review": 0.338,
+          "decided_bacc": 78.9
+        }
+      },
+      "rows": 6208,
+      "per_dataset_sample": {
+        "max_rows": 600,
+        "seed": 13
+      }
+    },
+    "mirror": {
+      "rows": 200,
+      "max_abs_diff": 5.551115123125783e-17,
+      "mismatches": 0
+    }
+  },
+  "fact_top5": {
+    "dev": {
+      "t": 0.47,
+      "t_low": 0.02,
+      "t_high": 0.9,
+      "mean_bacc": 71.0,
+      "mean_review": 0.245,
+      "mean_decided_bacc": 74.7,
+      "datasets": {
+        "AggreFact-CNN": {
+          "n": 459,
+          "bacc": 56.5,
+          "review": 0.268,
+          "decided_bacc": 56.3
+        },
+        "AggreFact-XSum": {
+          "n": 600,
+          "bacc": 62.0,
+          "review": 0.303,
+          "decided_bacc": 67.9
+        },
+        "ClaimVerify": {
+          "n": 600,
+          "bacc": 78.7,
+          "review": 0.177,
+          "decided_bacc": 82.4
+        },
+        "ExpertQA": {
+          "n": 600,
+          "bacc": 55.1,
+          "review": 0.332,
+          "decided_bacc": 58.1
+        },
+        "FactCheck-GPT": {
+          "n": 600,
+          "bacc": 78.3,
+          "review": 0.24,
+          "decided_bacc": 82.5
+        },
+        "Lfqa": {
+          "n": 600,
+          "bacc": 84.5,
+          "review": 0.197,
+          "decided_bacc": 88.1
+        },
+        "RAGTruth": {
+          "n": 600,
+          "bacc": 77.6,
+          "review": 0.23,
+          "decided_bacc": 83.2
+        },
+        "Reveal": {
+          "n": 600,
+          "bacc": 86.6,
+          "review": 0.237,
+          "decided_bacc": 88.1
+        },
+        "TofuEval-MediaS": {
+          "n": 600,
+          "bacc": 62.8,
+          "review": 0.218,
+          "decided_bacc": 66.1
+        },
+        "TofuEval-MeetB": {
+          "n": 600,
+          "bacc": 70.1,
+          "review": 0.195,
+          "decided_bacc": 73.1
+        },
+        "Wice": {
+          "n": 349,
+          "bacc": 69.2,
+          "review": 0.295,
+          "decided_bacc": 75.6
+        }
+      },
+      "rows": 6208,
+      "per_dataset_sample": {
+        "max_rows": 600,
+        "seed": 13
+      }
+    },
+    "mirror": {
+      "rows": 200,
+      "max_abs_diff": 2.220446049250313e-16,
+      "mismatches": 0
+    }
+  },
+  "base_chunks": {
+    "dev": {
+      "t": 0.02,
+      "t_low": 0.01,
+      "t_high": 0.02,
+      "mean_bacc": 62.4,
+      "mean_review": 0.038,
+      "mean_decided_bacc": 62.7,
+      "datasets": {
+        "AggreFact-CNN": {
+          "n": 459,
+          "bacc": 52.9,
+          "review": 0.041,
+          "decided_bacc": 52.7
+        },
+        "AggreFact-XSum": {
+          "n": 600,
+          "bacc": 61.1,
+          "review": 0.025,
+          "decided_bacc": 61.6
+        },
+        "ClaimVerify": {
+          "n": 600,
+          "bacc": 63.9,
+          "review": 0.048,
+          "decided_bacc": 64.9
+        },
+        "ExpertQA": {
+          "n": 600,
+          "bacc": 57.2,
+          "review": 0.037,
+          "decided_bacc": 57.7
+        },
+        "FactCheck-GPT": {
+          "n": 600,
+          "bacc": 71.8,
+          "review": 0.035,
+          "decided_bacc": 71.8
+        },
+        "Lfqa": {
+          "n": 600,
+          "bacc": 60.9,
+          "review": 0.022,
+          "decided_bacc": 61.2
+        },
+        "RAGTruth": {
+          "n": 600,
+          "bacc": 58.1,
+          "review": 0.03,
+          "decided_bacc": 58.3
+        },
+        "Reveal": {
+          "n": 600,
+          "bacc": 83.7,
+          "review": 0.023,
+          "decided_bacc": 83.8
+        },
+        "TofuEval-MediaS": {
+          "n": 600,
+          "bacc": 59.3,
+          "review": 0.038,
+          "decided_bacc": 59.8
+        },
+        "TofuEval-MeetB": {
+          "n": 600,
+          "bacc": 59.7,
+          "review": 0.062,
+          "decided_bacc": 59.9
+        },
+        "Wice": {
+          "n": 349,
+          "bacc": 57.5,
+          "review": 0.054,
+          "decided_bacc": 57.7
+        }
+      },
+      "rows": 6208,
+      "per_dataset_sample": {
+        "max_rows": 600,
+        "seed": 13
+      }
+    },
+    "mirror": {
+      "rows": 200,
+      "max_abs_diff": 1.1102230246251565e-16,
+      "mismatches": 0
+    }
+  }
+}

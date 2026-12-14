@@ -160,3 +160,8 @@ changes.
   candidate; the headline is an unweighted mean over 11 datasets, so RAGTruth's 15,340 rows add time far more than
   precision. 400 rows of `generic_chunks` scored while measuring speed were deleted unread. `test` is still scored
   in full.
+- **Groundedness winner (frozen 2026-12-14, 01:58, before any `test` run):** `fact_chunks`, policy
+  `grounding-v1.0+fact_chunks` in `config/policy.grounding.v1.json`: `t` = 0.78, band `t_low` = 0.07,
+  `t_high` = 0.98. Dev sample (6,208 rows) mean balanced accuracy: `fact_chunks` 71.5, `fact_top5` 71.0,
+  `generic_top5` 70.4, `generic_chunks` 70.1; `base_chunks` 62.4 (not eligible). Every candidate's 200-row mirror
+  check matched within 1e-15. Next and only `test` run: `fact_chunks` and `base_chunks`.
