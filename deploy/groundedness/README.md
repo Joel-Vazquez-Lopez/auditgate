@@ -24,6 +24,8 @@ picks the closest passages of the source documents and applies decision threshol
   both mean "not supported"; the training data doesn't tell them apart.
 - Base: `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` at revision `6f5cf0a2b59cabb106aca4c287eed12e357e90eb` (0.18B).
 
+**Try it:** [Colab notebook](https://colab.research.google.com/github/Joel-Vazquez-Lopez/auditgate/blob/main/notebooks/try_auditgate.ipynb) with the full pipeline (passages, ranking, thresholds), free on CPU.
+
 ## Training
 
 MiniCheck's synthetic C2D and D2C data (14,395 pairs, MIT; Tang et al., 2024), 5% held out with seed 13. Binary

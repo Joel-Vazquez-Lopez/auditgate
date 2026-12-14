@@ -4,6 +4,9 @@ AuditGate checks whether an AI assistant's answer is backed by the documents it 
 is marked **backed**, **not supported** or **unsure, a person should look**, and every mark shows the passage it was
 checked against. It runs on your own machine: no API calls, and the documents never leave it.
 
+**[Try it in your browser](https://colab.research.google.com/github/Joel-Vazquez-Lopez/auditgate/blob/main/notebooks/try_auditgate.ipynb)**: a free Colab notebook with the published model; paste your own documents and
+answer, press run. No install.
+
 ![The demo page: a handbook and an AI answer about it, with each sentence of the answer marked](docs/images/answer-check.jpg)
 
 A Rust service splits the answer, picks the evidence, applies the decision policy and keeps the records. A small Python
