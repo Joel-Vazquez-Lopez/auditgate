@@ -1,0 +1,10 @@
+{
+  "version": "grounding-v1.0+fact_chunks",
+  "verifier": "grounding-fact",
+  "relevance": "msmarco-minilm",
+  "evidence": { "method": "chunks", "chunk_words": 350, "max_chunks": 8 },
+  "t": 0.78,
+  "t_low": 0.07,
+  "t_high": 0.98,
+  "notes": "Frozen 2026-12-14 from LLM-AggreFact dev (fixed sample, <=600 rows per dataset, seed 13): fact_chunks had the highest mean balanced accuracy (71.5 at t=0.78; generic_chunks 70.1, generic_top5 70.4, fact_top5 71.0). t_low/t_high: the band with mean REVIEW share <=25% (24.8%) maximising balanced accuracy on decided claims (74.9). See docs/EVALUATION_PROTOCOL.md."
+}

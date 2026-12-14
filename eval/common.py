@@ -18,7 +18,7 @@ RESULTS = ROOT / "results/v1"
 CACHE = RESULTS / "cache"
 MODELS = ROOT / "models"
 CLASSES = ["supported", "contradicted", "insufficient_evidence"]  # uniform output order
-DEVICE = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
 
 # Map each model's own label names onto CLASSES.
 ALIASES = {

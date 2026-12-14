@@ -36,18 +36,23 @@ fn start_with(privacy: &str, extra: &[&str]) -> Server {
 }
 
 fn start_env(privacy: &str, extra: &[&str], env: &[(&str, &str)]) -> Server {
+    start_full(privacy, extra, env, true)
+}
+
+fn start_full(privacy: &str, extra: &[&str], env: &[(&str, &str)], stub: bool) -> Server {
     let dir = tempfile::tempdir().unwrap();
     let log = dir.path().join("audit.jsonl");
     let port = free_port();
     let mut child = Command::new(env!("CARGO_BIN_EXE_auditgate"))
         .env_remove("TAVILY_API_KEY")
+        .env_remove("AUDITGATE_MODEL_SERVICE")
         .envs(env.iter().copied())
-        .args([
-            "serve",
-            "--stub-models",
-            "--addr",
-            &format!("127.0.0.1:{port}"),
-        ])
+        .args(["serve", "--addr", &format!("127.0.0.1:{port}")])
+        .args(if stub {
+            &["--stub-models"][..]
+        } else {
+            &[][..]
+        })
         .args([
             "--corpus",
             "examples/corpus.jsonl",
@@ -186,6 +191,57 @@ fn requests_above_the_limit_are_refused_and_slots_are_released() {
     }
 }
 
+fn post_as(base: &str, visitor: &str, body: serde_json::Value) -> (u16, serde_json::Value) {
+    let r = reqwest::blocking::Client::new()
+        .post(format!("{base}/v1/audit"))
+        .header("x-forwarded-for", format!("{visitor}, 10.0.0.1"))
+        .json(&body)
+        .send()
+        .unwrap();
+    (r.status().as_u16(), r.json().unwrap())
+}
+
+#[test]
+fn hourly_limits_apply_per_visitor_and_in_total() {
+    let text =
+        serde_json::json!({"text": "Uppsala University is the oldest university in Sweden."});
+    let empty = serde_json::json!({"text": "  "});
+
+    // Without --behind-proxy the forwarded header is ignored: both "visitors" are this machine.
+    let direct = start_with("hashed", &["--visitor-checks-per-hour", "2"]);
+    assert_eq!(post_as(&direct.base, "1.1.1.1", text.clone()).0, 200);
+    assert_eq!(post_as(&direct.base, "2.2.2.2", text.clone()).0, 200);
+    let (status, body) = post_as(&direct.base, "3.3.3.3", text.clone());
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (429, Some("rate_limited"))
+    );
+
+    // Behind a proxy each forwarded address has its own allowance; refused requests don't count.
+    let proxied = start_with(
+        "hashed",
+        &["--visitor-checks-per-hour", "2", "--behind-proxy"],
+    );
+    assert_eq!(post_as(&proxied.base, "1.1.1.1", empty.clone()).0, 400);
+    assert_eq!(post_as(&proxied.base, "1.1.1.1", text.clone()).0, 200);
+    assert_eq!(post_as(&proxied.base, "1.1.1.1", text.clone()).0, 200);
+    assert_eq!(post_as(&proxied.base, "1.1.1.1", text.clone()).0, 429);
+    assert_eq!(post_as(&proxied.base, "2.2.2.2", text.clone()).0, 200);
+
+    // The total cap holds whatever address a client claims.
+    let total = start_with(
+        "hashed",
+        &["--total-checks-per-hour", "2", "--behind-proxy"],
+    );
+    assert_eq!(post_as(&total.base, "1.1.1.1", text.clone()).0, 200);
+    assert_eq!(post_as(&total.base, "2.2.2.2", text.clone()).0, 200);
+    let (status, body) = post_as(&total.base, "3.3.3.3", text.clone());
+    assert_eq!(
+        (status, body["error"].as_str()),
+        (429, Some("rate_limited"))
+    );
+}
+
 /// Fake search service: checks the key is sent as a header and answers every query with `reply`.
 fn search_service(status: &'static str, reply: serde_json::Value) -> String {
     use std::io::{Read, Write};
@@ -279,6 +335,10 @@ fn web_search_failures_and_long_texts_give_no_decision() {
 }
 
 fn upload(base: &str, name: &str, bytes: Vec<u8>) -> (u16, serde_json::Value) {
+    upload_to(&format!("{base}/v1/document"), name, bytes)
+}
+
+fn upload_to(url: &str, name: &str, bytes: Vec<u8>) -> (u16, serde_json::Value) {
     // The multipart body is built by hand to avoid another reqwest feature.
     let mut body = format!(
         "--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\n\r\n"
@@ -287,7 +347,7 @@ fn upload(base: &str, name: &str, bytes: Vec<u8>) -> (u16, serde_json::Value) {
     body.extend(bytes);
     body.extend(b"\r\n--B--\r\n");
     let r = reqwest::blocking::Client::new()
-        .post(format!("{base}/v1/document"))
+        .post(url)
         .header("Content-Type", "multipart/form-data; boundary=B")
         .body(body)
         .send()
@@ -340,6 +400,18 @@ fn uploaded_documents_become_text() {
 }
 
 #[test]
+fn evidence_documents_keep_up_to_the_check_limit() {
+    let s = start("hashed");
+    let url = format!("{}/v1/document?purpose=evidence", s.base);
+    let (status, body) = upload_to(&url, "long.md", "word ".repeat(2000).into_bytes());
+    assert_eq!((status, body["truncated"].as_bool()), (200, Some(false)));
+    assert_eq!(body["text"].as_str().unwrap().chars().count(), 9999);
+    let (_, body) = upload_to(&url, "huge.txt", "word ".repeat(30_000).into_bytes());
+    assert_eq!(body["truncated"].as_bool(), Some(true));
+    assert_eq!(body["text"].as_str().unwrap().chars().count(), 100_000);
+}
+
+#[test]
 fn unreadable_documents_are_refused_and_the_server_survives() {
     let s = start("hashed");
     for (name, bytes) in [
@@ -362,4 +434,212 @@ fn unreadable_documents_are_refused_and_the_server_survives() {
         (413, Some("file_too_large"))
     );
     assert_eq!(upload(&s.base, "ok.txt", b"Fine.".to_vec()).0, 200);
+}
+
+// ---------------------------------------------------------------- POST /v1/check
+
+fn check(base: &str, body: serde_json::Value) -> (u16, serde_json::Value) {
+    let r = reqwest::blocking::Client::new()
+        .post(format!("{base}/v1/check"))
+        .json(&body)
+        .send()
+        .unwrap();
+    (r.status().as_u16(), r.json().unwrap())
+}
+
+fn chars(text: &str, start: &serde_json::Value, end: &serde_json::Value) -> String {
+    let (a, z) = (
+        start.as_u64().unwrap() as usize,
+        end.as_u64().unwrap() as usize,
+    );
+    text.chars().skip(a).take(z - a).collect()
+}
+
+#[test]
+fn check_marks_sentences_with_evidence_offsets() {
+    let s = start("hashed");
+    let doc = "Le café ouvre à neuf heures. The library opens at nine on weekdays.";
+    let answer = "The library opens at nine on weekdays. The cafe sells pizza daily.";
+    let (status, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": doc}], "answer": answer}),
+    );
+    assert_eq!(status, 200, "{b}");
+    assert_eq!(b["decision"], "BLOCK");
+    assert_eq!(b["sentences"][0]["decision"], "ALLOW");
+    assert_eq!(b["sentences"][1]["decision"], "BLOCK");
+    assert_eq!(
+        chars(
+            answer,
+            &b["sentences"][1]["start"],
+            &b["sentences"][1]["end"]
+        ),
+        "The cafe sells pizza daily."
+    );
+    let e = &b["sentences"][0]["evidence"][0];
+    assert_eq!(e["document_id"], "doc-1");
+    assert_eq!(
+        chars(doc, &e["start"], &e["end"]),
+        e["text"].as_str().unwrap()
+    );
+    assert_eq!(b["stored"], true);
+    let stored = std::fs::read_to_string(&s.log).unwrap();
+    assert!(stored.contains(b["id"].as_str().unwrap()));
+    assert!(!stored.contains("library") && !stored.contains("pizza"));
+}
+
+#[test]
+fn check_refuses_bad_input() {
+    let s = start("hashed");
+    let doc = serde_json::json!([{"text": "The library opens at nine."}]);
+    let cases = [
+        (
+            serde_json::json!({"documents": doc, "answer": "  "}),
+            400,
+            "empty_answer",
+        ),
+        (
+            serde_json::json!({"documents": [{"text": " \n "}], "answer": "It opens at nine."}),
+            400,
+            "empty_documents",
+        ),
+        (
+            serde_json::json!({"documents": [], "answer": "It opens at nine."}),
+            400,
+            "empty_documents",
+        ),
+        (
+            serde_json::json!({"documents": vec![serde_json::json!({"text": "x"}); 21], "answer": "It opens at nine."}),
+            400,
+            "too_many_documents",
+        ),
+        (
+            serde_json::json!({"documents": [{"text": "a".repeat(100_001)}], "answer": "It opens at nine."}),
+            413,
+            "documents_too_long",
+        ),
+        (
+            serde_json::json!({"documents": doc, "answer": "b".repeat(4001)}),
+            413,
+            "text_too_long",
+        ),
+        (
+            serde_json::json!({"documents": doc, "answer": "Go now. ".repeat(31)}),
+            400,
+            "too_many_sentences",
+        ),
+        (
+            serde_json::json!({"answer": "It opens at nine."}),
+            400,
+            "invalid_request",
+        ),
+    ];
+    for (body, status, code) in cases {
+        let (st, b) = check(&s.base, body);
+        assert_eq!((st, b["error"].as_str()), (status, Some(code)), "{b}");
+    }
+}
+
+#[test]
+fn check_and_audit_share_the_hourly_limit() {
+    let s = start_with("hashed", &["--visitor-checks-per-hour", "2"]);
+    let body = serde_json::json!({"documents": [{"text": "The library opens at nine."}], "answer": "The library opens at nine."});
+    assert_eq!(
+        post(
+            &s.base,
+            serde_json::json!({"text": "Uppsala University is old."})
+        )
+        .0,
+        200
+    );
+    assert_eq!(check(&s.base, body.clone()).0, 200);
+    let (st, b) = check(&s.base, body);
+    assert_eq!((st, b["error"].as_str()), (429, Some("rate_limited")));
+}
+
+#[test]
+fn check_without_model_service_is_503() {
+    // Port 9 (discard) has no listener here; a second free_port() could equal the server's own port.
+    let dead = "http://127.0.0.1:9".to_string();
+    let s = start_full("hashed", &["--model-service", &dead], &[], false);
+    let (st, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": "The library opens at nine."}], "answer": "The library opens at nine."}),
+    );
+    assert_eq!(
+        (st, b["error"].as_str()),
+        (503, Some("model_service_unavailable")),
+        "{b}"
+    );
+    assert!(b.get("sentences").is_none());
+}
+
+#[test]
+fn check_claims_cli_scores_jsonl() {
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join("in.jsonl");
+    let output = dir.path().join("out.jsonl");
+    std::fs::write(
+        &input,
+        "{\"id\": \"a\", \"document\": \"The library opens at nine.\", \"claim\": \"The library opens at nine.\"}\n\
+         {\"id\": \"b\", \"document\": \"The library opens at nine.\", \"claim\": \"Cats eat fish daily.\"}\n",
+    )
+    .unwrap();
+    let status = Command::new(env!("CARGO_BIN_EXE_auditgate"))
+        .args(["check-claims", "--stub-models", "--input"])
+        .arg(&input)
+        .arg("--output")
+        .arg(&output)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let rows: Vec<serde_json::Value> = std::fs::read_to_string(&output)
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(
+        (rows[0]["id"].as_str(), rows[1]["id"].as_str()),
+        (Some("a"), Some("b"))
+    );
+    let (a, b) = (
+        rows[0]["score"].as_f64().unwrap(),
+        rows[1]["score"].as_f64().unwrap(),
+    );
+    assert!(a > 0.5 && b < 0.5 && (0.0..=1.0).contains(&a) && (0.0..=1.0).contains(&b));
+}
+
+#[test]
+fn check_offsets_index_the_answer_as_sent() {
+    let s = start("hashed");
+    let answer = "\n\n  The library opens at nine on weekdays.";
+    let (status, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": "The library opens at nine on weekdays."}], "answer": answer}),
+    );
+    assert_eq!(status, 200, "{b}");
+    let s0 = &b["sentences"][0];
+    assert_eq!(
+        chars(answer, &s0["start"], &s0["end"]),
+        "The library opens at nine on weekdays."
+    );
+}
+
+#[test]
+fn check_refuses_answers_without_word_spaces() {
+    let s = start("hashed");
+    let answer =
+        "员工每年有二十五天带薪年假。未使用的假期可以全部结转到下一年。请至少提前四周申请。";
+    let (status, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": "员工每年有二十五天带薪年假。"}], "answer": answer}),
+    );
+    assert_eq!(status, 422, "{b}");
+    assert_eq!(b["error"], "unsupported_text", "{b}");
+    // Short answers with nothing to check are still fine.
+    let (status, b) = check(
+        &s.base,
+        serde_json::json!({"documents": [{"text": "Anything."}], "answer": "Yes. Sure."}),
+    );
+    assert_eq!(status, 200, "{b}");
 }

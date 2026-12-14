@@ -119,3 +119,58 @@ held-out numbers are weaker evidence than version 1's. To limit this, everything
   not eligible), and the relevance thresholds are version 1's, unchanged.
 - **Winner, recorded before its held-out run: `v2_msmarco_generic`** (review rate on `calib` 0.539; `v2_msmarco_fact` 0.570,
   `v2_lexical_generic` 0.582, `v2_lexical_fact` 0.600, version 1 0.667). It meets the adoption rule.
+
+## Groundedness benchmark: LLM-AggreFact (written 2026-12-13, before any run on it)
+
+A separate task: does a document support a claim? Used for `POST /v1/check`
+(design: `docs/superpowers/specs/2026-12-13-groundedness-checker-design.md`). Nothing from the SciFact protocol above
+changes.
+
+- **Data.** Train: MiniCheck's C2D + D2C pairs (`lytang/C2D-and-D2C-MiniCheck`, MIT), 5% held out with seed 13
+  (`results/grounding/heldout_ids.json`) for epoch choice only. Selection: LLM-AggreFact `dev`. Test:
+  LLM-AggreFact `test` (11 datasets), CC BY-ND 4.0, gated, never committed.
+- **Unit.** Each row (document, claim, label) is scored as one claim through the Rust pipeline
+  (`auditgate check-claims`); the claim is not split.
+- **Headline metric.** Balanced accuracy per dataset at one threshold `t` (supported iff score ≥ `t`), then the
+  unweighted mean over datasets, as on the leaderboard. `t`: grid 0.01–0.99, step 0.01, maximising the `dev` mean;
+  ties go to the value closest to 0.5.
+- **Abstention metric.** Pairs `t_low ≤ t ≤ t_high` on the same grid with a `dev` REVIEW share (unweighted mean over
+  datasets) of at most 25%, maximising the `dev` mean balanced accuracy on decided claims; ties go to the smaller
+  REVIEW share, then to the narrower band. These are the product thresholds. Reported on test: REVIEW share and
+  balanced accuracy on decided claims, per dataset and mean.
+- **Candidates, and no others:** verifier {`grounding-generic`, `grounding-fact`} × evidence {chunks of 350 words,
+  top 8 chunks by `msmarco-minilm`; top 5 sentences by `msmarco-minilm`}: `generic_chunks`, `generic_top5`,
+  `fact_chunks`, `fact_top5`. Reported but not eligible: `base_chunks`, the untrained `nli-generic` with chunks,
+  scored by its entailment probability.
+- **Winner:** the highest `dev` mean balanced accuracy at `t` (ties: `generic` before `fact`, `chunks` before
+  `top5`). Its policy (`config/policy.grounding.v1.json`) and its name are committed here before the test run. Only
+  the winner and `base_chunks` are run on test, once.
+- **Checks.** For 200 fixed `dev` rows per candidate, scores computed directly in Python (same chunking, same models)
+  must match the Rust scores within 1e-4. Speed: median of 3 runs of `/v1/check` with the model service on CPU, for the
+  demo example and for 5 documents of about 1,000 words with a 10-sentence answer.
+- **Comparison.** Published scores are copied with their source and date: MiniCheck paper Table 2 (10 datasets) and
+  the LLM-AggreFact leaderboard on 2026-12-13 (11 datasets). Our headline is the 11-dataset mean. No per-dataset
+  thresholds in the headline.
+- **Reading the result.** It is published whatever it is. If the test mean is below 67.9 (SummaC-ZS), the README calls
+  the answer checker experimental.
+- **Amendment (2026-12-13, 22:50, before any `dev` score was read).** Selection uses a fixed sample of `dev`: at most
+  600 rows per dataset, drawn with seed 13 (`--per-dataset 600`, 6,208 of 30,420 rows); `t`, the band and the winner
+  are chosen on it by the rules above, and the mirror check takes its 200 rows from it. Reason: on this laptop the
+  verifier scores about 3.4 pairs a second whatever the batch size, so full `dev` would take about 4 hours per
+  candidate; the headline is an unweighted mean over 11 datasets, so RAGTruth's 15,340 rows add time far more than
+  precision. 400 rows of `generic_chunks` scored while measuring speed were deleted unread. `test` is still scored
+  in full.
+- **Groundedness winner (frozen 2026-12-14, 01:58, before any `test` run):** `fact_chunks`, policy
+  `grounding-v1.0+fact_chunks` in `config/policy.grounding.v1.json`: `t` = 0.78, band `t_low` = 0.07,
+  `t_high` = 0.98. Dev sample (6,208 rows) mean balanced accuracy: `fact_chunks` 71.5, `fact_top5` 71.0,
+  `generic_top5` 70.4, `generic_chunks` 70.1; `base_chunks` 62.4 (not eligible). Every candidate's 200-row mirror
+  check matched within 1e-15. Next and only `test` run: `fact_chunks` and `base_chunks`.
+
+**Note (2026-12-14, written after the test runs).** The first `base_chunks` test run stopped at about row 7,700: a claim
+longer than `nli-generic`'s 256-token input made tokenisation fail ("Sequence to truncate too short"). After the freeze,
+the model service was changed to cut such a claim instead of failing (commit `023e50e`, test
+`model_service/test_truncation.py`), and `base_chunks` was run on test again, in full; its partial first run was not
+used. `fact_chunks` (512 tokens) never reached that path: its test scores come from the service before the change, and
+30 of its test rows re-scored after the change were identical. The 200-row Python mirror check was run on `dev` for
+every candidate; on test it was run for both rows but not recorded in `eval.json`.
+

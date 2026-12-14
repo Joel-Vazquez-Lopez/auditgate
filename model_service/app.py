@@ -101,14 +101,30 @@ def info(name: str) -> dict:
     return {"name": name, "revision": revision(name)}
 
 
+def encode_pairs(tok, premises: list[str], hypotheses: list[str], max_length: int):
+    """Premise/hypothesis pairs cut to max_length by trimming the premise. A pair whose hypothesis alone is too long
+    for that is cut on both sides instead (longest_first); every other pair is encoded exactly as on its own."""
+    try:
+        return tok(premises, hypotheses, truncation="only_first", max_length=max_length, padding=True,
+                   return_tensors="pt")
+    except Exception:
+        encoded = []
+        for p, h in zip(premises, hypotheses):
+            try:
+                encoded.append(tok(p, h, truncation="only_first", max_length=max_length))
+            except Exception:
+                encoded.append(tok(p, h, truncation="longest_first", max_length=max_length))
+        return tok.pad(encoded, return_tensors="pt")
+
+
 @torch.no_grad()
 def nli_logits(name: str, premises: list[str], hypotheses: list[str]) -> list[list[float | None]]:
     """Logits in CLASSES order; None where the model has no such class (e.g. a 2-class verifier)."""
     tok, model, order = classifier(name)
+    max_length = resolve(name).get("max_length", MAX_LENGTH)  # per model; 256 unless the registry says otherwise
     out = []
     for i in range(0, len(premises), 16):
-        enc = tok(premises[i:i + 16], hypotheses[i:i + 16], truncation="only_first", max_length=MAX_LENGTH,
-                  padding=True, return_tensors="pt").to(DEVICE)
+        enc = encode_pairs(tok, premises[i:i + 16], hypotheses[i:i + 16], max_length).to(DEVICE)
         with lock:
             logits = model(**enc).logits.float().cpu().tolist()
         for row in logits:

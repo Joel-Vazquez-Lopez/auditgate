@@ -94,7 +94,64 @@ impl AuditStore {
         if self.privacy == Privacy::Full {
             record["input"] = serde_json::json!(input);
         }
-        let line = serde_json::to_string(&record).map_err(|e| e.to_string())?;
+        self.write(&record)?;
+        Ok(record)
+    }
+
+    /// Record of a groundedness check: decisions, scores and evidence positions; texts only in `full` mode.
+    pub fn append_check(
+        &self,
+        id: &str,
+        created_at: &str,
+        answer: &str,
+        documents: &[crate::grounding::InputDocument],
+        result: &crate::grounding::CheckResult,
+    ) -> Result<serde_json::Value, String> {
+        let full = self.privacy == Privacy::Full;
+        let sentences: Vec<serde_json::Value> = result
+            .sentences
+            .iter()
+            .map(|s| {
+                let mut v = serde_json::json!({
+                    "index": s.index, "start": s.start, "end": s.end, "text_sha256": sha256(&s.text),
+                    "decision": s.decision, "score": s.score,
+                    "evidence": s.evidence.iter().map(|e| serde_json::json!({
+                        "document_id": e.document_id, "start": e.start, "end": e.end,
+                    })).collect::<Vec<_>>(),
+                });
+                if full {
+                    v["text"] = serde_json::json!(s.text);
+                }
+                v
+            })
+            .collect();
+        let mut record = serde_json::json!({
+            "id": id,
+            "kind": "check",
+            "created_at": created_at,
+            "privacy": self.privacy,
+            "answer_sha256": sha256(answer),
+            "answer_chars": answer.chars().count(),
+            "documents": documents.iter().map(|d| serde_json::json!({
+                "id": d.id, "sha256": sha256(&d.text), "chars": d.text.chars().count(),
+            })).collect::<Vec<_>>(),
+            "policy_version": result.policy_version,
+            "model": result.model,
+            "decision": result.decision,
+            "sentences": sentences,
+            "timings": result.timings,
+        });
+        if full {
+            record["answer"] = serde_json::json!(answer);
+            record["document_texts"] =
+                serde_json::json!(documents.iter().map(|d| &d.text).collect::<Vec<_>>());
+        }
+        self.write(&record)?;
+        Ok(record)
+    }
+
+    fn write(&self, record: &serde_json::Value) -> Result<(), String> {
+        let line = serde_json::to_string(record).map_err(|e| e.to_string())?;
         let _guard = self
             .lock
             .lock()
@@ -107,8 +164,7 @@ impl AuditStore {
             .append(true)
             .open(&self.path)
             .map_err(|e| e.to_string())?;
-        writeln!(file, "{line}").map_err(|e| format!("could not write audit record: {e}"))?;
-        Ok(record)
+        writeln!(file, "{line}").map_err(|e| format!("could not write audit record: {e}"))
     }
 
     /// Linear scan; adequate for the expected volume of a single-node deployment.

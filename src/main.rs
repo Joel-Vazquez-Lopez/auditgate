@@ -6,7 +6,9 @@ mod corpus;
 mod decision;
 mod document;
 mod extraction;
+mod grounding;
 mod legacy;
+mod limits;
 mod log;
 mod models;
 mod overlap;
@@ -57,6 +59,13 @@ struct Common {
         default_value = "https://api.tavily.com"
     )]
     web_search_url: String,
+    /// Policy of the groundedness check (POST /v1/check, check-claims).
+    #[arg(
+        long,
+        env = "AUDITGATE_GROUNDING_POLICY",
+        default_value = "config/policy.grounding.v1.json"
+    )]
+    grounding_policy: String,
 }
 
 #[derive(Subcommand)]
@@ -87,6 +96,15 @@ enum Command {
         /// hashed (default): no submitted text is stored; full: also store input and claim texts.
         #[arg(long, value_enum, default_value = "hashed")]
         privacy: audit_store::Privacy,
+        /// Checks one visitor may run per hour (0 = no limit). For a public demo.
+        #[arg(long, env = "AUDITGATE_VISITOR_CHECKS_PER_HOUR", default_value_t = 0)]
+        visitor_checks_per_hour: u32,
+        /// Checks all visitors together may run per hour (0 = no limit).
+        #[arg(long, env = "AUDITGATE_TOTAL_CHECKS_PER_HOUR", default_value_t = 0)]
+        total_checks_per_hour: u32,
+        /// Behind a reverse proxy: identify visitors by the first X-Forwarded-For address.
+        #[arg(long, env = "AUDITGATE_BEHIND_PROXY")]
+        behind_proxy: bool,
     },
     /// Evaluation: BM25 document ranking for each claim in a JSONL file ({claim_id, text}).
     Retrieve {
@@ -99,6 +117,16 @@ enum Command {
     },
     /// Evaluation: audit each claim of a JSONL file ({claim_id, text}) without claim extraction.
     AuditClaims {
+        #[command(flatten)]
+        common: Common,
+        #[arg(long)]
+        input: String,
+        #[arg(long)]
+        output: String,
+    },
+    /// Evaluation: score each (document, claim) pair of a JSONL file ({id, document, claim}) with the
+    /// groundedness check; writes {id, score} lines.
+    CheckClaims {
         #[command(flatten)]
         common: Common,
         #[arg(long)]
@@ -146,6 +174,14 @@ fn engine(common: &Common) -> Result<pipeline::Engine, String> {
     })
 }
 
+fn grounding_policy(common: &Common) -> Result<grounding::GroundingPolicy, String> {
+    let mut policy = grounding::GroundingPolicy::load(&common.grounding_policy)?;
+    if common.stub_models {
+        policy.version = format!("{}+stub-models", policy.version);
+    }
+    Ok(policy)
+}
+
 fn read_claims(path: &str) -> Result<Vec<serde_json::Value>, String> {
     let file = std::fs::File::open(path).map_err(|e| format!("{path}: {e}"))?;
     std::io::BufReader::new(file)
@@ -178,14 +214,21 @@ fn run(cli: Cli) -> Result<(), String> {
             no_audit_log,
             max_concurrent,
             privacy,
+            visitor_checks_per_hour,
+            total_checks_per_hour,
+            behind_proxy,
         } => {
             let engine = engine(&common)?;
             let store = (!no_audit_log)
                 .then(|| audit_store::AuditStore::new(audit_log.clone().into(), privacy));
+            let grounding = grounding_policy(&common)?;
             let state = Arc::new(server::AppState {
                 engine,
+                grounding,
                 store,
                 slots: Arc::new(tokio::sync::Semaphore::new(max_concurrent)),
+                limits: limits::Limits::new(visitor_checks_per_hour, total_checks_per_hour),
+                behind_proxy,
                 corpus: std::path::Path::new(&common.corpus)
                     .file_name()
                     .unwrap_or_default()
@@ -198,7 +241,7 @@ fn run(cli: Cli) -> Result<(), String> {
             runtime.block_on(async move {
                 let listener = tokio::net::TcpListener::bind(&addr).await.map_err(|e| format!("cannot bind {addr}: {e}"))?;
                 log::event("info", "listening", serde_json::json!({ "addr": addr, "audit_log": (!no_audit_log).then_some(audit_log), "privacy": privacy }));
-                axum::serve(listener, server::router(state)).await.map_err(|e| e.to_string())
+                axum::serve(listener, server::router(state).into_make_service_with_connect_info::<std::net::SocketAddr>()).await.map_err(|e| e.to_string())
             })?;
         }
         Command::Retrieve { corpus, input, k } => {
@@ -242,6 +285,29 @@ fn run(cli: Cli) -> Result<(), String> {
                 timings.total_ms = start.elapsed().as_millis();
                 let row = serde_json::json!({ "claim_id": claim["claim_id"], "gold": claim["gold"], "audit": audit, "timings": timings });
                 writeln!(file, "{row}").map_err(|e| e.to_string())?;
+            }
+        }
+        Command::CheckClaims {
+            common,
+            input,
+            output,
+        } => {
+            let engine = engine(&common)?;
+            let policy = grounding_policy(&common)?;
+            let mut file = std::fs::File::create(&output).map_err(|e| format!("{output}: {e}"))?;
+            for row in read_claims(&input)? {
+                let doc = grounding::InputDocument {
+                    id: "doc-1".into(),
+                    title: None,
+                    text: row["document"].as_str().unwrap_or_default().to_string(),
+                };
+                let claim = row["claim"].as_str().unwrap_or_default();
+                let (score, evidence, _) =
+                    grounding::score_claim(engine.models.as_ref(), &policy, &[doc], claim)
+                        .map_err(|e| e.to_string())?;
+                let line =
+                    serde_json::json!({ "id": row["id"], "score": score, "evidence": evidence });
+                writeln!(file, "{line}").map_err(|e| e.to_string())?;
             }
         }
         Command::Legacy { claim } => legacy::run(legacy::Args {

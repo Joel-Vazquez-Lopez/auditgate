@@ -1519,6 +1519,441 @@
             "BLOCK": 3
           }
         }
+      },
+      "test_id": {
+        "n": 300,
+        "decision_accuracy": 0.5366666666666666,
+        "false_allow_rate": 0.03666666666666667,
+        "false_block_rate": 0.03,
+        "false_allow_given_not_supported": 0.0625,
+        "false_block_given_not_contradicted": 0.038135593220338986,
+        "insufficient_blocked": 0.05357142857142857,
+        "review_rate": 0.7233333333333334,
+        "coverage": 0.27666666666666667,
+        "risk_on_committed": 0.24096385542168675,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 3,
+            "REVIEW": 44,
+            "BLOCK": 17
+          },
+          "insufficient_evidence": {
+            "ALLOW": 8,
+            "REVIEW": 98,
+            "BLOCK": 6
+          },
+          "supported": {
+            "ALLOW": 46,
+            "REVIEW": 75,
+            "BLOCK": 3
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 1152.5,
+          "p95": 2549.9000000000005,
+          "mean": 1347.4533333333334
+        },
+        "distractors_only": {
+          "n": 188,
+          "ALLOW": 0.10638297872340426,
+          "REVIEW": 0.8457446808510638,
+          "BLOCK": 0.047872340425531915
+        },
+        "service_memory": {
+          "peak_rss_bytes": 249151488,
+          "mps_driver_bytes": 393216
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.5466666666666666,
+            "risk": 0.4451219512195122,
+            "false_allow": 0.07333333333333333,
+            "false_block": 0.17
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.5466666666666666,
+            "risk": 0.4451219512195122,
+            "false_allow": 0.07333333333333333,
+            "false_block": 0.17
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.5433333333333333,
+            "risk": 0.44785276073619634,
+            "false_allow": 0.07333333333333333,
+            "false_block": 0.17
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.5433333333333333,
+            "risk": 0.43558282208588955,
+            "false_allow": 0.07,
+            "false_block": 0.16666666666666666
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.55,
+            "risk": 0.4303030303030303,
+            "false_allow": 0.07,
+            "false_block": 0.16666666666666666
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.5566666666666666,
+            "risk": 0.41916167664670656,
+            "false_allow": 0.07,
+            "false_block": 0.16333333333333333
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.56,
+            "risk": 0.39880952380952384,
+            "false_allow": 0.06666666666666667,
+            "false_block": 0.15666666666666668
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.5733333333333334,
+            "risk": 0.3953488372093023,
+            "false_allow": 0.06666666666666667,
+            "false_block": 0.16
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.5766666666666667,
+            "risk": 0.3988439306358382,
+            "false_allow": 0.06333333333333334,
+            "false_block": 0.16666666666666666
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.6033333333333334,
+            "risk": 0.3812154696132597,
+            "false_allow": 0.06333333333333334,
+            "false_block": 0.16666666666666666
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.6066666666666667,
+            "risk": 0.37362637362637363,
+            "false_allow": 0.06,
+            "false_block": 0.16666666666666666
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.6,
+            "risk": 0.3611111111111111,
+            "false_allow": 0.05333333333333334,
+            "false_block": 0.16333333333333333
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.6066666666666667,
+            "risk": 0.36813186813186816,
+            "false_allow": 0.06,
+            "false_block": 0.16333333333333333
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.6033333333333334,
+            "risk": 0.3756906077348066,
+            "false_allow": 0.06,
+            "false_block": 0.16666666666666666
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.5633333333333334,
+            "risk": 0.35502958579881655,
+            "false_allow": 0.05,
+            "false_block": 0.15
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.5666666666666667,
+            "risk": 0.37058823529411766,
+            "false_allow": 0.05,
+            "false_block": 0.16
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.5133333333333333,
+            "risk": 0.37662337662337664,
+            "false_allow": 0.04,
+            "false_block": 0.15333333333333332
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.47,
+            "risk": 0.36879432624113473,
+            "false_allow": 0.043333333333333335,
+            "false_block": 0.13
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.4033333333333333,
+            "risk": 0.3305785123966942,
+            "false_allow": 0.023333333333333334,
+            "false_block": 0.11
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.28,
+            "risk": 0.30952380952380953,
+            "false_allow": 0.01,
+            "false_block": 0.07666666666666666
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.17666666666666667,
+            "risk": 0.2830188679245283,
+            "false_allow": 0.0033333333333333335,
+            "false_block": 0.04666666666666667
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.06,
+            "risk": 0.2777777777777778,
+            "false_allow": 0.0,
+            "false_block": 0.016666666666666666
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.013333333333333334,
+            "risk": 0.25,
+            "false_allow": 0.0,
+            "false_block": 0.0033333333333333335
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          }
+        ]
+      },
+      "test_ood": {
+        "n": 1535,
+        "decision_accuracy": 0.46123778501628665,
+        "false_allow_rate": 0.025407166123778503,
+        "false_block_rate": 0.07947882736156352,
+        "false_allow_given_not_supported": 0.04426787741203178,
+        "false_block_given_not_contradicted": 0.09516380655226209,
+        "insufficient_blocked": 0.10548523206751055,
+        "review_rate": 0.7745928338762215,
+        "coverage": 0.2254071661237785,
+        "risk_on_committed": 0.4653179190751445,
+        "by_gold": {
+          "conflicting": {
+            "ALLOW": 12,
+            "REVIEW": 116,
+            "BLOCK": 26
+          },
+          "contradicted": {
+            "ALLOW": 10,
+            "REVIEW": 177,
+            "BLOCK": 66
+          },
+          "insufficient_evidence": {
+            "ALLOW": 17,
+            "REVIEW": 407,
+            "BLOCK": 50
+          },
+          "supported": {
+            "ALLOW": 119,
+            "REVIEW": 489,
+            "BLOCK": 46
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 1159.0,
+          "p95": 5247.699999999998,
+          "mean": 1762.2755700325733
+        },
+        "distractors_only": {
+          "n": 1061,
+          "ALLOW": 0.06691800188501414,
+          "REVIEW": 0.8265786993402451,
+          "BLOCK": 0.10650329877474081
+        },
+        "service_memory": {
+          "peak_rss_bytes": 1254096896,
+          "mps_driver_bytes": 2183004160
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.5557003257328991,
+            "risk": 0.6002344665885111,
+            "false_allow": 0.07035830618892508,
+            "false_block": 0.26319218241042347
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.5557003257328991,
+            "risk": 0.5978898007033998,
+            "false_allow": 0.06970684039087947,
+            "false_block": 0.2625407166123778
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.5511400651465798,
+            "risk": 0.5957446808510638,
+            "false_allow": 0.06970684039087947,
+            "false_block": 0.2586319218241042
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.5517915309446254,
+            "risk": 0.5974025974025974,
+            "false_allow": 0.06905537459283388,
+            "false_block": 0.26058631921824105
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.552442996742671,
+            "risk": 0.5990566037735849,
+            "false_allow": 0.07100977198697069,
+            "false_block": 0.25993485342019546
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.5517915309446254,
+            "risk": 0.5974025974025974,
+            "false_allow": 0.06970684039087947,
+            "false_block": 0.25993485342019546
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.5485342019543974,
+            "risk": 0.5997624703087886,
+            "false_allow": 0.07035830618892508,
+            "false_block": 0.2586319218241042
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.5472312703583062,
+            "risk": 0.5964285714285714,
+            "false_allow": 0.06840390879478828,
+            "false_block": 0.2579804560260586
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.5407166123778502,
+            "risk": 0.5939759036144578,
+            "false_allow": 0.06319218241042346,
+            "false_block": 0.2579804560260586
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.5355048859934853,
+            "risk": 0.597323600973236,
+            "false_allow": 0.06319218241042346,
+            "false_block": 0.25667752442996744
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.532899022801303,
+            "risk": 0.5990220048899756,
+            "false_allow": 0.06123778501628664,
+            "false_block": 0.2579804560260586
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.5270358306188925,
+            "risk": 0.5982694684796045,
+            "false_allow": 0.05993485342019544,
+            "false_block": 0.2553745928338762
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.5133550488599349,
+            "risk": 0.5926395939086294,
+            "false_allow": 0.054071661237785014,
+            "false_block": 0.2501628664495114
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.5003257328990228,
+            "risk": 0.58203125,
+            "false_allow": 0.049511400651465795,
+            "false_block": 0.24169381107491858
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.48794788273615636,
+            "risk": 0.582109479305741,
+            "false_allow": 0.04625407166123779,
+            "false_block": 0.23778501628664495
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.4631921824104234,
+            "risk": 0.5836849507735584,
+            "false_allow": 0.04234527687296417,
+            "false_block": 0.2280130293159609
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.4325732899022801,
+            "risk": 0.5858433734939759,
+            "false_allow": 0.03908794788273615,
+            "false_block": 0.21433224755700325
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.38892508143322474,
+            "risk": 0.5812395309882747,
+            "false_allow": 0.02996742671009772,
+            "false_block": 0.19609120521172638
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.3218241042345277,
+            "risk": 0.5748987854251012,
+            "false_allow": 0.020195439739413682,
+            "false_block": 0.16482084690553747
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.26775244299674267,
+            "risk": 0.5620437956204379,
+            "false_allow": 0.014332247557003257,
+            "false_block": 0.13615635179153093
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.19348534201954398,
+            "risk": 0.5555555555555556,
+            "false_allow": 0.005211726384364821,
+            "false_block": 0.1022801302931596
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.1237785016286645,
+            "risk": 0.5526315789473685,
+            "false_allow": 0.0026058631921824105,
+            "false_block": 0.06579804560260587
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.05211726384364821,
+            "risk": 0.5125,
+            "false_allow": 0.0013029315960912053,
+            "false_block": 0.025407166123778503
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.011074918566775244,
+            "risk": 0.5294117647058824,
+            "false_allow": 0.0,
+            "false_block": 0.005863192182410423
+          }
+        ]
       }
     },
     "msmarco_generic": {
@@ -1573,6 +2008,441 @@
             "BLOCK": 4
           }
         }
+      },
+      "test_id": {
+        "n": 300,
+        "decision_accuracy": 0.5366666666666666,
+        "false_allow_rate": 0.01,
+        "false_block_rate": 0.013333333333333334,
+        "false_allow_given_not_supported": 0.017045454545454544,
+        "false_block_given_not_contradicted": 0.01694915254237288,
+        "insufficient_blocked": 0.017857142857142856,
+        "review_rate": 0.8,
+        "coverage": 0.2,
+        "risk_on_committed": 0.11666666666666667,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 1,
+            "REVIEW": 56,
+            "BLOCK": 7
+          },
+          "insufficient_evidence": {
+            "ALLOW": 2,
+            "REVIEW": 108,
+            "BLOCK": 2
+          },
+          "supported": {
+            "ALLOW": 46,
+            "REVIEW": 76,
+            "BLOCK": 2
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 304.0,
+          "p95": 591.25,
+          "mean": 350.79333333333335
+        },
+        "distractors_only": {
+          "n": 188,
+          "ALLOW": 0.06382978723404255,
+          "REVIEW": 0.8882978723404256,
+          "BLOCK": 0.047872340425531915
+        },
+        "service_memory": {
+          "peak_rss_bytes": 934526976,
+          "mps_driver_bytes": 2191212544
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.5,
+            "risk": 0.44,
+            "false_allow": 0.006666666666666667,
+            "false_block": 0.21333333333333335
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.48333333333333334,
+            "risk": 0.4482758620689655,
+            "false_allow": 0.006666666666666667,
+            "false_block": 0.21
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.4866666666666667,
+            "risk": 0.4383561643835616,
+            "false_allow": 0.006666666666666667,
+            "false_block": 0.20666666666666667
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.47,
+            "risk": 0.4397163120567376,
+            "false_allow": 0.006666666666666667,
+            "false_block": 0.2
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.45666666666666667,
+            "risk": 0.43795620437956206,
+            "false_allow": 0.0033333333333333335,
+            "false_block": 0.19666666666666666
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.45,
+            "risk": 0.42962962962962964,
+            "false_allow": 0.0033333333333333335,
+            "false_block": 0.19
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.42333333333333334,
+            "risk": 0.41732283464566927,
+            "false_allow": 0.0033333333333333335,
+            "false_block": 0.17333333333333334
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.4,
+            "risk": 0.4166666666666667,
+            "false_allow": 0.0033333333333333335,
+            "false_block": 0.16333333333333333
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.3466666666666667,
+            "risk": 0.4230769230769231,
+            "false_allow": 0.0,
+            "false_block": 0.14666666666666667
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.29333333333333333,
+            "risk": 0.4090909090909091,
+            "false_allow": 0.0,
+            "false_block": 0.12
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.21333333333333335,
+            "risk": 0.421875,
+            "false_allow": 0.0,
+            "false_block": 0.09
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.14666666666666667,
+            "risk": 0.4772727272727273,
+            "false_allow": 0.0,
+            "false_block": 0.07
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.12,
+            "risk": 0.4722222222222222,
+            "false_allow": 0.0,
+            "false_block": 0.056666666666666664
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.06666666666666667,
+            "risk": 0.5,
+            "false_allow": 0.0,
+            "false_block": 0.03333333333333333
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.04,
+            "risk": 0.4166666666666667,
+            "false_allow": 0.0,
+            "false_block": 0.016666666666666666
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.023333333333333334,
+            "risk": 0.42857142857142855,
+            "false_allow": 0.0,
+            "false_block": 0.01
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.006666666666666667,
+            "risk": 0.0,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          }
+        ]
+      },
+      "test_ood": {
+        "n": 1535,
+        "decision_accuracy": 0.450814332247557,
+        "false_allow_rate": 0.03322475570032573,
+        "false_block_rate": 0.04820846905537459,
+        "false_allow_given_not_supported": 0.05788876276958002,
+        "false_block_given_not_contradicted": 0.057722308892355696,
+        "insufficient_blocked": 0.0759493670886076,
+        "review_rate": 0.8241042345276873,
+        "coverage": 0.1758957654723127,
+        "risk_on_committed": 0.46296296296296297,
+        "by_gold": {
+          "conflicting": {
+            "ALLOW": 12,
+            "REVIEW": 129,
+            "BLOCK": 13
+          },
+          "contradicted": {
+            "ALLOW": 19,
+            "REVIEW": 190,
+            "BLOCK": 44
+          },
+          "insufficient_evidence": {
+            "ALLOW": 20,
+            "REVIEW": 418,
+            "BLOCK": 36
+          },
+          "supported": {
+            "ALLOW": 101,
+            "REVIEW": 528,
+            "BLOCK": 25
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 281.0,
+          "p95": 634.5999999999999,
+          "mean": 313.1609120521173
+        },
+        "distractors_only": {
+          "n": 1061,
+          "ALLOW": 0.07445805843543826,
+          "REVIEW": 0.8548539114043355,
+          "BLOCK": 0.0706880301602262
+        },
+        "service_memory": {
+          "peak_rss_bytes": 934526976,
+          "mps_driver_bytes": 2199601152
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.4762214983713355,
+            "risk": 0.6853625170998632,
+            "false_allow": 0.02214983713355049,
+            "false_block": 0.3042345276872964
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.46840390879478827,
+            "risk": 0.6801112656467315,
+            "false_allow": 0.02214983713355049,
+            "false_block": 0.2964169381107492
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.4553745928338762,
+            "risk": 0.6781115879828327,
+            "false_allow": 0.020846905537459284,
+            "false_block": 0.28794788273615635
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.4495114006514658,
+            "risk": 0.6782608695652174,
+            "false_allow": 0.020846905537459284,
+            "false_block": 0.28403908794788274
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.4403908794788274,
+            "risk": 0.6804733727810651,
+            "false_allow": 0.018892508143322474,
+            "false_block": 0.2807817589576547
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.4234527687296417,
+            "risk": 0.6784615384615384,
+            "false_allow": 0.016286644951140065,
+            "false_block": 0.2710097719869707
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.4019543973941368,
+            "risk": 0.6774716369529984,
+            "false_allow": 0.012377850162866449,
+            "false_block": 0.25993485342019546
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.3752442996742671,
+            "risk": 0.671875,
+            "false_allow": 0.009771986970684038,
+            "false_block": 0.24234527687296417
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.352442996742671,
+            "risk": 0.6820702402957486,
+            "false_allow": 0.0071661237785016286,
+            "false_block": 0.23322475570032572
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.31400651465798046,
+            "risk": 0.6950207468879668,
+            "false_allow": 0.004560260586319218,
+            "false_block": 0.21368078175895766
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.2755700325732899,
+            "risk": 0.6997635933806147,
+            "false_allow": 0.0013029315960912053,
+            "false_block": 0.19153094462540718
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.2254071661237785,
+            "risk": 0.6994219653179191,
+            "false_allow": 0.0,
+            "false_block": 0.15765472312703582
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.17850162866449512,
+            "risk": 0.6897810218978102,
+            "false_allow": 0.0,
+            "false_block": 0.12312703583061889
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.13289902280130292,
+            "risk": 0.6617647058823529,
+            "false_allow": 0.0,
+            "false_block": 0.08794788273615635
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.08338762214983714,
+            "risk": 0.6484375,
+            "false_allow": 0.0,
+            "false_block": 0.054071661237785014
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.04429967426710098,
+            "risk": 0.6176470588235294,
+            "false_allow": 0.0,
+            "false_block": 0.02736156351791531
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.018892508143322474,
+            "risk": 0.5517241379310345,
+            "false_allow": 0.0,
+            "false_block": 0.010423452768729642
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.004560260586319218,
+            "risk": 0.7142857142857143,
+            "false_allow": 0.0,
+            "false_block": 0.003257328990228013
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          }
+        ]
       }
     },
     "msmarco_scifact2": {
@@ -1627,6 +2497,441 @@
             "BLOCK": 3
           }
         }
+      },
+      "test_id": {
+        "n": 300,
+        "decision_accuracy": 0.41333333333333333,
+        "false_allow_rate": 0.0,
+        "false_block_rate": 0.056666666666666664,
+        "false_allow_given_not_supported": 0.0,
+        "false_block_given_not_contradicted": 0.07203389830508475,
+        "insufficient_blocked": 0.07142857142857142,
+        "review_rate": 0.8766666666666667,
+        "coverage": 0.12333333333333334,
+        "risk_on_committed": 0.4594594594594595,
+        "by_gold": {
+          "contradicted": {
+            "ALLOW": 0,
+            "REVIEW": 44,
+            "BLOCK": 20
+          },
+          "insufficient_evidence": {
+            "ALLOW": 0,
+            "REVIEW": 104,
+            "BLOCK": 8
+          },
+          "supported": {
+            "ALLOW": 0,
+            "REVIEW": 115,
+            "BLOCK": 9
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 310.5,
+          "p95": 593.45,
+          "mean": 358.68
+        },
+        "distractors_only": {
+          "n": 188,
+          "ALLOW": 0.0,
+          "REVIEW": 0.8776595744680851,
+          "BLOCK": 0.12234042553191489
+        },
+        "service_memory": {
+          "peak_rss_bytes": 1456521216,
+          "mps_driver_bytes": 2191212544
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.43,
+            "risk": 0.3875968992248062,
+            "false_allow": 0.13666666666666666,
+            "false_block": 0.03
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.43333333333333335,
+            "risk": 0.38461538461538464,
+            "false_allow": 0.13666666666666666,
+            "false_block": 0.03
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.45,
+            "risk": 0.3925925925925926,
+            "false_allow": 0.14,
+            "false_block": 0.03666666666666667
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.45666666666666667,
+            "risk": 0.39416058394160586,
+            "false_allow": 0.14333333333333334,
+            "false_block": 0.03666666666666667
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.47333333333333333,
+            "risk": 0.4014084507042254,
+            "false_allow": 0.15333333333333332,
+            "false_block": 0.03666666666666667
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.49666666666666665,
+            "risk": 0.3959731543624161,
+            "false_allow": 0.15333333333333332,
+            "false_block": 0.043333333333333335
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.5133333333333333,
+            "risk": 0.3961038961038961,
+            "false_allow": 0.16,
+            "false_block": 0.043333333333333335
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.5333333333333333,
+            "risk": 0.3875,
+            "false_allow": 0.16333333333333333,
+            "false_block": 0.043333333333333335
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.5633333333333334,
+            "risk": 0.40236686390532544,
+            "false_allow": 0.17333333333333334,
+            "false_block": 0.05333333333333334
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.5766666666666667,
+            "risk": 0.41040462427745666,
+            "false_allow": 0.18,
+            "false_block": 0.056666666666666664
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.6133333333333333,
+            "risk": 0.45108695652173914,
+            "false_allow": 0.21,
+            "false_block": 0.06666666666666667
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.6366666666666667,
+            "risk": 0.45549738219895286,
+            "false_allow": 0.22333333333333333,
+            "false_block": 0.06666666666666667
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.6433333333333333,
+            "risk": 0.45595854922279794,
+            "false_allow": 0.22666666666666666,
+            "false_block": 0.06666666666666667
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.6866666666666666,
+            "risk": 0.47572815533980584,
+            "false_allow": 0.25333333333333335,
+            "false_block": 0.07333333333333333
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.7333333333333333,
+            "risk": 0.4818181818181818,
+            "false_allow": 0.2733333333333333,
+            "false_block": 0.08
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.73,
+            "risk": 0.4703196347031963,
+            "false_allow": 0.2633333333333333,
+            "false_block": 0.08
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.7366666666666667,
+            "risk": 0.45248868778280543,
+            "false_allow": 0.25666666666666665,
+            "false_block": 0.07666666666666666
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.7666666666666667,
+            "risk": 0.45217391304347826,
+            "false_allow": 0.26666666666666666,
+            "false_block": 0.08
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.7566666666666667,
+            "risk": 0.4669603524229075,
+            "false_allow": 0.27666666666666667,
+            "false_block": 0.07666666666666666
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.7666666666666667,
+            "risk": 0.4652173913043478,
+            "false_allow": 0.29333333333333333,
+            "false_block": 0.06333333333333334
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.59,
+            "risk": 0.3898305084745763,
+            "false_allow": 0.18,
+            "false_block": 0.05
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.0033333333333333335,
+            "risk": 1.0,
+            "false_allow": 0.0,
+            "false_block": 0.0033333333333333335
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          }
+        ]
+      },
+      "test_ood": {
+        "n": 1535,
+        "decision_accuracy": 0.3980456026058632,
+        "false_allow_rate": 0.0,
+        "false_block_rate": 0.09250814332247558,
+        "false_allow_given_not_supported": 0.0,
+        "false_block_given_not_contradicted": 0.11076443057722309,
+        "insufficient_blocked": 0.13924050632911392,
+        "review_rate": 0.8547231270358306,
+        "coverage": 0.14527687296416938,
+        "risk_on_committed": 0.6367713004484304,
+        "by_gold": {
+          "conflicting": {
+            "ALLOW": 0,
+            "REVIEW": 122,
+            "BLOCK": 32
+          },
+          "contradicted": {
+            "ALLOW": 0,
+            "REVIEW": 172,
+            "BLOCK": 81
+          },
+          "insufficient_evidence": {
+            "ALLOW": 0,
+            "REVIEW": 408,
+            "BLOCK": 66
+          },
+          "supported": {
+            "ALLOW": 0,
+            "REVIEW": 610,
+            "BLOCK": 44
+          }
+        },
+        "python_mirror_mismatches": 0,
+        "latency_ms": {
+          "p50": 352.0,
+          "p95": 836.3,
+          "mean": 397.9257328990228
+        },
+        "distractors_only": {
+          "n": 1061,
+          "ALLOW": 0.0,
+          "REVIEW": 0.8680490103675778,
+          "BLOCK": 0.13195098963242224
+        },
+        "service_memory": {
+          "peak_rss_bytes": 1456521216,
+          "mps_driver_bytes": 2199601152
+        },
+        "curve": [
+          {
+            "threshold": 0.52,
+            "coverage": 0.41237785016286643,
+            "risk": 0.4928909952606635,
+            "false_allow": 0.14592833876221498,
+            "false_block": 0.05732899022801303
+          },
+          {
+            "threshold": 0.54,
+            "coverage": 0.4247557003257329,
+            "risk": 0.49233128834355827,
+            "false_allow": 0.149185667752443,
+            "false_block": 0.05993485342019544
+          },
+          {
+            "threshold": 0.56,
+            "coverage": 0.43973941368078173,
+            "risk": 0.4962962962962963,
+            "false_allow": 0.15570032573289902,
+            "false_block": 0.06254071661237785
+          },
+          {
+            "threshold": 0.58,
+            "coverage": 0.4586319218241042,
+            "risk": 0.5056818181818182,
+            "false_allow": 0.16482084690553747,
+            "false_block": 0.06710097719869706
+          },
+          {
+            "threshold": 0.6,
+            "coverage": 0.4736156351791531,
+            "risk": 0.5089408528198074,
+            "false_allow": 0.16807817589576549,
+            "false_block": 0.07296416938110749
+          },
+          {
+            "threshold": 0.62,
+            "coverage": 0.49315960912052115,
+            "risk": 0.5112285336856011,
+            "false_allow": 0.1700325732899023,
+            "false_block": 0.08208469055374593
+          },
+          {
+            "threshold": 0.64,
+            "coverage": 0.5100977198697069,
+            "risk": 0.5159642401021711,
+            "false_allow": 0.17068403908794788,
+            "false_block": 0.09250814332247558
+          },
+          {
+            "threshold": 0.66,
+            "coverage": 0.5218241042345277,
+            "risk": 0.5168539325842697,
+            "false_allow": 0.17068403908794788,
+            "false_block": 0.09902280130293159
+          },
+          {
+            "threshold": 0.68,
+            "coverage": 0.5413680781758957,
+            "risk": 0.51985559566787,
+            "false_allow": 0.1739413680781759,
+            "false_block": 0.10749185667752444
+          },
+          {
+            "threshold": 0.7,
+            "coverage": 0.5648208469055375,
+            "risk": 0.5178777393310265,
+            "false_allow": 0.1771986970684039,
+            "false_block": 0.11530944625407166
+          },
+          {
+            "threshold": 0.72,
+            "coverage": 0.5791530944625407,
+            "risk": 0.5241844769403825,
+            "false_allow": 0.1791530944625407,
+            "false_block": 0.1244299674267101
+          },
+          {
+            "threshold": 0.74,
+            "coverage": 0.5954397394136808,
+            "risk": 0.526258205689278,
+            "false_allow": 0.18241042345276873,
+            "false_block": 0.13094462540716612
+          },
+          {
+            "threshold": 0.76,
+            "coverage": 0.6208469055374592,
+            "risk": 0.527806925498426,
+            "false_allow": 0.18631921824104233,
+            "false_block": 0.14136807817589578
+          },
+          {
+            "threshold": 0.78,
+            "coverage": 0.6423452768729642,
+            "risk": 0.5324543610547667,
+            "false_allow": 0.19283387622149836,
+            "false_block": 0.149185667752443
+          },
+          {
+            "threshold": 0.8,
+            "coverage": 0.657328990228013,
+            "risk": 0.5312190287413281,
+            "false_allow": 0.1973941368078176,
+            "false_block": 0.1517915309446254
+          },
+          {
+            "threshold": 0.82,
+            "coverage": 0.6690553745928339,
+            "risk": 0.5228821811100293,
+            "false_allow": 0.2006514657980456,
+            "false_block": 0.149185667752443
+          },
+          {
+            "threshold": 0.84,
+            "coverage": 0.6814332247557003,
+            "risk": 0.51434034416826,
+            "false_allow": 0.20195439739413681,
+            "false_block": 0.1485342019543974
+          },
+          {
+            "threshold": 0.86,
+            "coverage": 0.6918566775244299,
+            "risk": 0.512241054613936,
+            "false_allow": 0.20846905537459284,
+            "false_block": 0.14592833876221498
+          },
+          {
+            "threshold": 0.88,
+            "coverage": 0.6723127035830619,
+            "risk": 0.5048449612403101,
+            "false_allow": 0.20195439739413681,
+            "false_block": 0.13745928338762214
+          },
+          {
+            "threshold": 0.9,
+            "coverage": 0.6058631921824105,
+            "risk": 0.478494623655914,
+            "false_allow": 0.1739413680781759,
+            "false_block": 0.11596091205211727
+          },
+          {
+            "threshold": 0.92,
+            "coverage": 0.3739413680781759,
+            "risk": 0.45818815331010454,
+            "false_allow": 0.08729641693811074,
+            "false_block": 0.08403908794788274
+          },
+          {
+            "threshold": 0.94,
+            "coverage": 0.0071661237785016286,
+            "risk": 0.45454545454545453,
+            "false_allow": 0.0,
+            "false_block": 0.003257328990228013
+          },
+          {
+            "threshold": 0.96,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          },
+          {
+            "threshold": 0.98,
+            "coverage": 0.0,
+            "risk": null,
+            "false_allow": 0.0,
+            "false_block": 0.0
+          }
+        ]
       }
     },
     "v2_lexical_generic": {
@@ -2282,8 +3587,8 @@
     }
   },
   "manifest": {
-    "commit": "27d2d4a",
-    "time": "2026-12-12T19:27:54",
+    "commit": "6d67a4d-dirty",
+    "time": "2026-12-13T13:58:18",
     "machine": "arm64",
     "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
     "torch": "2.15.0",

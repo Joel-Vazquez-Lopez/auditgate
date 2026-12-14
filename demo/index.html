@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AuditGate</title>
 <style>
+  [hidden] { display: none !important; } /* the hidden attribute wins over display rules such as main { display: grid } */
 :root { --paper:#eef2f6; --sheet:#fff; --ink:#15243c; --soft:#50607a; --line:#c9d3df;
   --allow:#08695a; --review:#4b45ae; --block:#ad1f47; color-scheme:light; }
 * { box-sizing:border-box; }
@@ -54,14 +55,66 @@ blockquote { margin:0; padding:0; }
 .doc p { margin:0 0 4px; }
 summary { cursor:pointer; color:var(--soft); font-size:15px; padding:6px 0; }
 .foot { margin-top:22px; overflow-wrap:anywhere; }
-@media (max-width:860px) { main { grid-template-columns:1fr; gap:36px; padding:26px 18px 56px; } .ask { position:static; } h2 { font-size:28px; } .claim { padding:20px 18px; } }
+header { max-width:1240px; margin:0 auto; padding:28px 28px 0; display:flex; flex-wrap:wrap; align-items:baseline; gap:12px 36px; }
+header h1 { margin:0; }
+.modes { display:flex; gap:4px; border-bottom:1.5px solid var(--line); }
+.modes button { padding:8px 14px; background:none; border:0; border-bottom:3px solid transparent; margin-bottom:-1.5px; color:var(--soft); font-weight:600; }
+.modes button[aria-pressed=true] { color:var(--ink); border-bottom-color:var(--ink); }
+body > .warning { max-width:1184px; margin:20px auto 0; }
+.docs { margin-top:10px; }
+.docbox { margin:0 0 14px; }
+.docbox textarea { min-height:120px; }
+.docbar { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:15px; }
+.docbar label { font-weight:600; margin:0 0 6px; font-size:17px; }
+.link { padding:0; background:none; border:0; color:var(--ink); text-decoration:underline; text-underline-offset:4px; font-size:15px; }
+.docbox .file { margin-top:6px; }
+.answer { background:var(--sheet); padding:24px 26px; line-height:1.9; font-size:18px; }
+.sent { cursor:pointer; padding:2px 3px; margin:0 1px; border-radius:3px; -webkit-box-decoration-break:clone; box-decoration-break:clone;
+  background:color-mix(in srgb, var(--tone) 13%, transparent); box-shadow:inset 0 -2px 0 var(--tone); }
+.sent[aria-pressed=true] { background:color-mix(in srgb, var(--tone) 26%, transparent); }
+.sent .mark { font-weight:700; color:var(--tone); margin-right:4px; }
+.sent.skip { background:none; box-shadow:none; cursor:default; }
+.legend { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:15px; color:var(--soft); margin:14px 0 0; }
+.legend b { color:var(--tone); }
+.detail { margin-top:18px; background:var(--sheet); padding:22px 26px; border-top:5px solid var(--tone, var(--line)); }
+.doctext { max-height:420px; overflow:auto; white-space:pre-wrap; padding:14px 16px; background:var(--paper); border-radius:4px; font-size:16px; }
+.doctext mark { background:color-mix(in srgb, var(--tone) 18%, #fff); color:inherit; box-shadow:inset 0 -2px 0 var(--tone); -webkit-box-decoration-break:clone; box-decoration-break:clone; }
+@media (max-width:860px) { header { padding:20px 18px 0; } main { grid-template-columns:1fr; gap:36px; padding:26px 18px 56px; } .ask { position:static; } h2 { font-size:28px; } .claim { padding:20px 18px; } }
 </style>
 </head>
 <body>
-<main>
-  <p class="warning" id="stub" hidden>The models are switched off, so a simple word-matching stand-in is running. These results are not real checks.</p>
+<header>
+  <h1>AuditGate</h1>
+  <nav class="modes" aria-label="What to check">
+    <button type="button" id="mode-answer" aria-pressed="true">Check an AI answer</button>
+    <button type="button" id="mode-science" aria-pressed="false">Check science claims</button>
+  </nav>
+</header>
+<p class="warning" id="stub" hidden>The models are switched off, so a simple word-matching stand-in is running. These results are not real checks.</p>
+<main id="answer-mode">
   <section class="ask">
-    <h1>AuditGate</h1>
+    <h2>Is this AI answer backed by its documents?</h2>
+    <p class="soft">Give AuditGate the documents an assistant was given and the answer it wrote. Each sentence is checked against the documents. A sentence they don’t back is flagged, whether it contradicts them or simply isn’t there.</p>
+    <form id="aform">
+      <fieldset>
+        <legend>Documents</legend>
+        <div class="docs" id="docs"></div>
+        <button type="button" class="link" id="adddoc">Add another document</button>
+      </fieldset>
+      <label for="atext">Answer to check</label>
+      <textarea id="atext" maxlength="4000" aria-describedby="anote"></textarea>
+      <button class="go" id="ago">Check the answer</button>
+      <p class="small" id="anote" role="alert"></p>
+    </form>
+    <ul class="examples"><li><button type="button" id="aexample">Try an example: a staff handbook and an answer about it</button></li></ul>
+  </section>
+  <section id="aresults" aria-live="polite">
+    <h3>Nothing checked yet</h3>
+    <p class="soft">Add documents and an answer, or try the example. Each sentence of the answer will appear here, marked by whether the documents back it.</p>
+  </section>
+</main>
+<main id="science-mode" hidden>
+  <section class="ask">
     <h2>Check a text against evidence you trust</h2>
     <p class="soft">Each claim is compared with evidence. When the evidence doesn’t settle it, AuditGate says so and leaves the call to a person.</p>
     <form id="form">
@@ -218,7 +271,7 @@ function showExamples(list) {
 }
 call("/v1/policy").then(p => {
   policy = p;
-  $("stub").hidden = !p.version.includes("+stub-models");
+  if (p.version.includes("+stub-models")) $("stub").hidden = false;
 }).catch(e => { $("note").textContent = e.message; });
 call("/v1/corpus").then(c => {
   $("corpus").textContent = `${c.documents.toLocaleString("en")} documents (${c.name}).`;
@@ -228,6 +281,144 @@ call("/v1/corpus").then(c => {
   $("web").disabled = !c.web_search;
   if (c.web_search) $("webnote").textContent = "Any topic, up to 10 claims. Each claim is sent to Tavily, a search service, so leave out private information.";
 }).catch(() => {});
+// ---------------------------------------------------------------- mode switch
+function setMode(mode) {
+  $("answer-mode").hidden = mode !== "answer"; $("science-mode").hidden = mode !== "science";
+  $("mode-answer").setAttribute("aria-pressed", mode === "answer"); $("mode-science").setAttribute("aria-pressed", mode === "science");
+  history.replaceState(null, "", mode === "science" ? "#science" : location.pathname);
+}
+$("mode-answer").addEventListener("click", () => setMode("answer"));
+$("mode-science").addEventListener("click", () => setMode("science"));
+setMode(location.hash === "#science" ? "science" : "answer");
+
+// ---------------------------------------------------------------- check an AI answer
+const MAX_DOCS = 20;
+const SENT = { ALLOW: ["✓", "Backed by the documents"], BLOCK: ["✕", "Not supported by the documents"], REVIEW: ["?", "Unsure: a person should look"] };
+const AOVERALL = { ALLOW: "Every sentence is backed by the documents", BLOCK: "Some of this answer isn’t in the documents",
+  REVIEW: "Some sentences need a person to look", NO_CHECK_NEEDED: "Nothing to check" };
+const EXAMPLE = {
+  docs: ["Northwind staff handbook, section 4: Leave.\n\nFull-time employees receive 25 days of paid annual leave per calendar year. " +
+    "Up to 5 unused days may be carried over to the next year; any further unused days expire on 31 December. " +
+    "Leave requests must be submitted through the HR portal at least two weeks before the first day of leave. " +
+    "Part-time employees receive leave in proportion to their contracted hours. " +
+    "Sick leave is recorded separately and does not reduce annual leave."],
+  answer: "Full-time employees get 25 days of paid annual leave each year. Unused leave days can all be carried over to the next year without any limit. " +
+    "Leave requests must be submitted through the HR portal at least four weeks in advance.",
+};
+let lastDocs = [];
+
+function addDoc(text = "") {
+  const n = $("docs").children.length + 1;
+  if (n > MAX_DOCS) return;
+  const id = `doc${Date.now()}${n}`, area = el("textarea", "");
+  area.id = id; area.value = text; area.maxLength = 100000;
+  const remove = el("button", "link", "Remove"); remove.type = "button";
+  remove.addEventListener("click", () => { box.remove(); renumber(); });
+  const file = el("input", ""); file.type = "file"; file.accept = ".txt,.md,.pdf,.docx";
+  file.addEventListener("change", () => openFile(file, area));
+  const label = el("label", "", ""); label.htmlFor = id;
+  const box = el("div", "docbox", el("div", "docbar", label, remove), area, el("label", "file", "Or open a file (TXT, Markdown, PDF, Word)", file));
+  $("docs").append(box); renumber();
+  return area;
+}
+function renumber() {
+  const boxes = [...$("docs").children];
+  boxes.forEach((b, i) => { b.querySelector(".docbar label").textContent = `Document ${i + 1}`; b.querySelector(".docbar .link").hidden = boxes.length === 1; });
+  $("adddoc").hidden = boxes.length >= MAX_DOCS;
+}
+async function openFile(input, area) {
+  const file = input.files[0];
+  if (!file) return;
+  $("anote").textContent = `Reading ${file.name}…`; $("ago").disabled = true;
+  const form = new FormData(); form.append("file", file);
+  try {
+    const d = await call("/v1/document?purpose=evidence", { method: "POST", body: form });
+    area.value = d.text;
+    $("anote").textContent = d.truncated ? `Only the first 100,000 of ${d.characters.toLocaleString("en")} characters fit.` : `${file.name} added.`;
+  } catch (e) { $("anote").textContent = e.message; }
+  $("ago").disabled = false; input.value = "";
+}
+$("adddoc").addEventListener("click", () => addDoc().focus());
+
+function detail(s) {
+  const box = el("div", `detail ${s.decision}`);
+  const [mark, words] = SENT[s.decision];
+  box.append(el("h3", "", s.text), el("p", "", el("span", "verdict", `${mark} ${words}`), ` (support ${pct(s.score)}).`));
+  if (!s.evidence.length) { box.append(el("p", "soft", "No passage was close enough to compare with.")); return box; }
+  box.append(el("p", "small soft", s.decision === "ALLOW" ? "The passage that backs it:" : "The closest passage it was checked against:"));
+  for (const [docId, parts] of Object.entries(Object.groupBy(s.evidence, e => e.document_id))) {
+    const doc = lastDocs.find(d => d.id === docId), chars = [...doc.text], text = el("div", "doctext");
+    let at = 0;
+    for (const e of [...parts].sort((a, b) => a.start - b.start)) {
+      text.append(chars.slice(at, e.start).join(""), el("mark", "", chars.slice(e.start, e.end).join("")));
+      at = e.end;
+    }
+    text.append(chars.slice(at).join(""));
+    box.append(el("p", "small", el("b", "", `Document ${docId.replace("doc-", "")}`)), text);
+  }
+  return box;
+}
+function renderCheck(r, answer) {
+  const chars = [...answer], para = el("p", "answer");
+  let at = 0, panel = el("div", "");
+  const buttons = [];
+  for (const s of r.sentences) {
+    para.append(chars.slice(at, s.start).join(""));
+    at = s.end;
+    if (s.decision === "skipped") { para.append(el("span", "sent skip", s.text)); continue; }
+    const [mark, words] = SENT[s.decision];
+    // An inline span, not a <button>: buttons are boxes and would break the answer into blocks.
+    const b = el("span", `sent ${s.decision}`, el("span", "mark", mark), s.text);
+    b.tabIndex = 0; b.setAttribute("role", "button");
+    b.setAttribute("aria-pressed", "false"); b.setAttribute("aria-label", `${s.text} — ${words}`);
+    b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.click(); } });
+    b.addEventListener("click", () => {
+      buttons.forEach(x => x.setAttribute("aria-pressed", x === b));
+      panel.replaceChildren(detail(s));
+      const m = panel.querySelector("mark");
+      if (m) m.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
+    buttons.push(b); para.append(b);
+  }
+  para.append(chars.slice(at).join(""));
+  const counts = d => r.sentences.filter(s => s.decision === d).length;
+  const tallyText = [[counts("ALLOW"), "backed"], [counts("BLOCK"), "not supported"], [counts("REVIEW"), "unsure"]]
+    .filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(", ");
+  const legend = el("p", "legend", ...Object.entries(SENT).map(([d, [m, w]]) => el("span", d, el("b", "", m), ` ${w}`)));
+  const n = r.sentences.filter(s => s.decision !== "skipped").length;
+  $("aresults").replaceChildren(el("h2", "", AOVERALL[r.decision]), el("p", "soft", `${tallyText}. Select a sentence to see the passage it was checked against.`),
+    para, legend, panel,
+    el("p", "small soft foot", `${n} sentence${n === 1 ? "" : "s"} checked in ${(r.timings.total_ms / 1000).toFixed(1)} s with ${r.policy_version}. ` +
+      `“Not supported” means the documents don’t say it: it may contradict them or simply not be there. Scores are model estimates. Record ${r.id}${r.stored ? "" : " (not saved)"}.`));
+  const first = buttons.find(b => !b.classList.contains("ALLOW")) || buttons[0];
+  if (first) first.click();
+}
+async function checkAnswer() {
+  $("anote").textContent = "";
+  const docs = [...$("docs").querySelectorAll("textarea")].map((a, i) => ({ id: `doc-${i + 1}`, text: a.value }));
+  const answer = $("atext").value.trim();
+  if (!docs.some(d => d.text.trim())) { $("anote").textContent = "Add at least one document first."; $("docs").querySelector("textarea").focus(); return; }
+  if (!answer) { $("anote").textContent = "Paste the answer to check."; $("atext").focus(); return; }
+  $("ago").disabled = true; $("ago").textContent = "Checking…";
+  try {
+    const r = await call("/v1/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documents: docs, answer }) });
+    lastDocs = docs;
+    renderCheck(r, answer);
+  } catch (e) {
+    $("anote").textContent = e.message;
+    $("aresults").replaceChildren(el("h3", "", "No result"), el("p", "soft", "The last check didn’t finish, so there is no decision to show."));
+  }
+  $("ago").disabled = false; $("ago").textContent = "Check the answer";
+}
+$("aform").addEventListener("submit", e => { e.preventDefault(); checkAnswer(); });
+$("aexample").addEventListener("click", () => {
+  if ($("ago").disabled) return;
+  $("docs").replaceChildren(); EXAMPLE.docs.forEach(d => addDoc(d));
+  $("atext").value = EXAMPLE.answer;
+  checkAnswer();
+});
+addDoc();
+call("/v1/grounding-policy").then(p => { if (p.version.includes("+stub-models")) $("stub").hidden = false; }).catch(() => {});
 </script>
 </body>
 </html>

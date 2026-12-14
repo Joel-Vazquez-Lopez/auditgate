@@ -1,0 +1,61 @@
+{
+  "commit": "8999e3f",
+  "time": "2026-12-13T22:33:07",
+  "machine": "arm64",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "torch": "2.15.0",
+  "device": "mps",
+  "dataset_sha256": {
+    "scifact_pairs_fit.jsonl": "de44c80883417c877b564b72ed9904b9e800f284394a823e24e6a8a66d5959e1",
+    "scifact_claims_fit.jsonl": "74d9b384ed71f24602a938e1ef5f82f2434fb9ba87f71ec84bf373b83efe6cd6",
+    "scifact_pairs_calib.jsonl": "faffacd4574b328613a6d32917aa8ffee23069a0ca080cd281bf71727a4cd07a",
+    "scifact_claims_calib.jsonl": "008ab58d861a66ef37f4d6b43bc11d3116fb8aae6729901c4a36791d13357908",
+    "scifact_pairs_test.jsonl": "998421ed02a8c4602c221bb41fb82bb39a312ab05a792664f6802bcc91bc6977",
+    "scifact_claims_test.jsonl": "0dadcfab726573efad0425db30bd7cf6cb84a9dc6a1a9a195ce92a75363481f2",
+    "scifact_corpus.jsonl": "1027d3bd7752da4dd7a4303b87ad0199f9bfb5c999661139fea66ef9b6cbee16",
+    "scifact_pairs_test_unrelated.jsonl": "152b20abd7f966617004de9fbbf631a52b0357ce3bba1d8b010a533604e95887",
+    "climatefever_pairs.jsonl": "7894cbba25d4db90fca6fb78366ef478c5e509ced75e51cda2a8387d8970d861",
+    "climatefever_claims.jsonl": "ff846260fe72689d7245b49cab3a6ee48cfa03d8e2ce9666d971c97ff961899c",
+    "climatefever_corpus.jsonl": "81449ffe0c863823563ddb6f63be0ae3a3a36b2b0963d42b59eab8bce8824c45"
+  },
+  "base": "MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli",
+  "base_revision": "6f5cf0a2b59cabb106aca4c287eed12e357e90eb",
+  "args": {
+    "base": "nli-fact",
+    "epochs": 3,
+    "lr": 1e-05,
+    "batch": 2,
+    "accumulate": 4,
+    "max_length": 512,
+    "seed": 13
+  },
+  "labels": [
+    "supported",
+    "insufficient_evidence",
+    "contradicted"
+  ],
+  "fit_pairs": 13675,
+  "heldout_pairs": 720,
+  "history": [
+    {
+      "epoch": 0,
+      "heldout_loss": 1.0976386264724878
+    },
+    {
+      "epoch": 1,
+      "heldout_loss": 0.40060797651531177,
+      "minutes": 88.5
+    },
+    {
+      "epoch": 2,
+      "heldout_loss": 0.3801059431956674,
+      "minutes": 178.5
+    },
+    {
+      "epoch": 3,
+      "heldout_loss": 0.45918244364468896,
+      "minutes": 265.5
+    }
+  ],
+  "selected_epoch": 2
+}
