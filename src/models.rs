@@ -254,10 +254,10 @@ mod tests {
                     let n = stream.read(&mut buf).unwrap();
                     raw.extend_from_slice(&buf[..n]);
                     let text = String::from_utf8_lossy(&raw).to_string();
-                    if let Some((_, body)) = text.split_once("\r\n\r\n") {
-                        if let Ok(v) = serde_json::from_str::<serde_json::Value>(body) {
-                            break v;
-                        }
+                    if let Some((_, body)) = text.split_once("\r\n\r\n")
+                        && let Ok(v) = serde_json::from_str::<serde_json::Value>(body)
+                    {
+                        break v;
                     }
                     assert!(n > 0, "connection closed before the full request arrived");
                 };

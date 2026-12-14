@@ -6,26 +6,30 @@ colorTo: green
 sdk: docker
 app_port: 3000
 license: mit
-short_description: Checks scientific claims against 5,183 research abstracts
+short_description: Checks whether an AI answer is backed by its documents
 models:
+  - Jovaz/auditgate-groundedness
   - Jovaz/auditgate-verifier
   - cross-encoder/ms-marco-MiniLM-L6-v2
 ---
 
 # AuditGate
 
-Paste a text. AuditGate splits it into claims, looks for evidence among 5,183 biomedical research abstracts and decides
-for each claim: **ALLOW** (the evidence supports it), **BLOCK** (the evidence contradicts it) or **REVIEW** (the evidence
-doesn't settle it, so a person should look). Every decision shows the sentences behind it.
+Paste the documents an AI assistant was given and the answer it wrote. AuditGate checks each sentence of the answer
+against the documents and marks it **backed**, **not supported** or **unsure, a person should look**, showing the
+passage it was checked against.
+
+A second tab checks scientific claims against 5,183 biomedical research abstracts and decides **ALLOW**, **BLOCK** or
+**REVIEW** for each.
 
 Source, evaluation protocol and results: https://github.com/Joel-Vazquez-Lopez/auditgate
 
 ## Before you trust it
 
-- It assists a reviewer; it doesn't replace one. On held-out scientific claims, 70% of decisions are right (REVIEW
-  included) and about 1 in 5 automatic decisions is wrong.
-- It only knows these abstracts. Outside biomedical topics most claims end in REVIEW, and almost half of its automatic
-  decisions there are wrong.
+- Answer checking scores 71.9 (mean balanced accuracy) on the LLM-AggreFact benchmark: better than AlignScore, a little
+  below MiniCheck's 0.4B models. It makes mistakes, some confident; about a quarter of sentences are marked unsure.
+- Science claims: on held-out claims, 70% of decisions are right (REVIEW included) and about 1 in 5 automatic decisions
+  is wrong; outside biomedical topics almost half are.
 - English only. Opinions and questions are checked as if they were facts.
 
 ## This demo
@@ -39,6 +43,8 @@ Source, evaluation protocol and results: https://github.com/Joel-Vazquez-Lopez/a
 - Code: MIT.
 - Evidence: the SciFact corpus (Wadden et al., 2020, "Fact or Fiction: Verifying Scientific Claims"). Abstracts from
   S2ORC, ODC-By 1.0; claims CC BY 4.0. https://github.com/allenai/scifact
-- Verifier: [Jovaz/auditgate-verifier](https://huggingface.co/Jovaz/auditgate-verifier), fine-tuned from
+- Answer verifier: [Jovaz/auditgate-groundedness](https://huggingface.co/Jovaz/auditgate-groundedness), fine-tuned from
+  `MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli` (MIT) on MiniCheck's training data (MIT).
+- Science verifier: [Jovaz/auditgate-verifier](https://huggingface.co/Jovaz/auditgate-verifier), fine-tuned from
   `cross-encoder/nli-deberta-v3-base` (Apache 2.0).
 - Sentence ranking: `cross-encoder/ms-marco-MiniLM-L6-v2` (Apache 2.0).
