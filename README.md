@@ -7,7 +7,7 @@ checked against. It runs on your own machine: no API calls, and the documents ne
 **[Try it in your browser](https://colab.research.google.com/github/Joel-Vazquez-Lopez/auditgate/blob/main/notebooks/try_auditgate.ipynb)**: a free Colab notebook with the published model; paste your own documents and
 answer, press run. No install.
 
-![The demo page: a handbook and an AI answer about it, with each sentence of the answer marked](docs/images/answer-check.jpg)
+![The demo checking an AI answer against a staff handbook: two sentences backed, one not supported, each with the passage it was checked against](docs/images/answer-check.gif)
 
 A Rust service splits the answer, picks the evidence, applies the decision policy and keeps the records. A small Python
 service runs the models locally. A second mode checks scientific claims against a collection of research abstracts
